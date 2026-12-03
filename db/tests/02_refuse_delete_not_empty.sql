@@ -28,11 +28,11 @@ begin
   exception when sqlstate '23503' then refused := true; end;
   assert refused, 'pièce non vide : suppression refusée';
 
-  -- 2. Armoire avec étagères : refusée
+  -- 2. Armoire dont une étagère contient un livre : refusée (étape 6 : une armoire sans livre se supprime)
   refused := false;
   begin delete from public.cabinets where id = c1;
   exception when sqlstate '23503' then refused := true; end;
-  assert refused, 'armoire non vide : suppression refusée';
+  assert refused, 'armoire avec livre : suppression refusée';
 
   -- 3. Étagère avec livre : refusée
   refused := false;
@@ -41,7 +41,7 @@ begin
   assert refused, 'étagère avec livre : suppression refusée';
   assert (select shelf_id from public.copies where book_id = bk) = s1, 'le livre reste rangé';
 
-  -- 4. Éléments vides : acceptés
+  -- 4. Éléments vides : acceptés (étagère vide : seulement la dernière de l'armoire, étape 6)
   delete from public.shelves where id = s2;
   get diagnostics n = row_count;
   assert n = 1, 'étagère vide supprimée';

@@ -62,7 +62,13 @@ begin
   insert into public.shelves (cabinet_id, name, width_cm) values (c, 'Haut', 80) returning id into s1;
   insert into public.shelves (cabinet_id, name, width_cm) values (c, 'Bas', 80) returning id into s2;
   assert (select sort_order from public.shelves where id = s2) = 2, 'sort_order étagère';
-  update public.shelves set sort_order = 0 where id = s2;  -- réordonnable
+  -- Étape 6 : le numéro d'étagère n'est plus modifiable (numérotation continue, migration 20261203150000)
+  begin
+    update public.shelves set sort_order = 0 where id = s2;
+    assert false, 'le numéro d''une étagère ne se modifie pas';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select name from public.shelves where id = s1) = 'Étagère 1', 'nom d''étagère rempli par la base';
 
   insert into public.books (isbn, title, authors, pages, source)
     values ('9782070360024', 'L''Étranger', '{"Albert Camus"}', 186, 'openlibrary') returning id into b;
@@ -105,7 +111,7 @@ commit;
 
 -- B tente d'écrire dans la librairie de A (id connu par fuite) : refus attendu
 select id as a_lib from public.libraries where name = 'Bibliothèque de A' \gset
-select id as a_shelf from public.shelves where name = 'Haut' \gset
+select s.id as a_shelf from public.shelves s join public.cabinets c on c.id = s.cabinet_id where c.name = 'Billy' and s.sort_order = 1 \gset
 select id as a_room from public.rooms where name = 'Salon' \gset
 
 begin;

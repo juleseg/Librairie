@@ -10,6 +10,7 @@ declare
   lib uuid; r uuid; c uuid; c2 uuid; bk uuid; bk2 uuid; sh uuid;
   n int; msg text; refused boolean; code text; ids uuid[];
 begin
+  perform auth.user_id();   -- charge l'extension JWT de la session (comme les tests 01 et 02)
   select id::text into uid_a from neon_auth."user" where email = 'a@test.invalid';
   select id::text into uid_b from neon_auth."user" where email = 'b@test.invalid';
 
