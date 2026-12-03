@@ -1,6 +1,6 @@
 # Architecture — Librairie Virtuelle
 
-Cadrage du 2 décembre 2026, backend mis à jour à l'étape 2 bis (Neon, D-015). Le front n'est pas encore codé. Les lignes marquées *(proposition)* restent à valider.
+Cadrage du 2 décembre 2026, backend mis à jour à l'étape 2 bis (Neon, D-015), front codé aux étapes 3 à 5. Les lignes marquées *(proposition)* restent à valider. Depuis l'étape 5, le développement se fait dans `preview/`, copie complète de l'appli publiée sous `/Librairie/preview/` (D-023).
 
 ## 1. Composants
 
@@ -35,13 +35,13 @@ Pages      e-mail + mdp   Data API   1. Open Library
 
 Non utilisés : stockage d'objets, Realtime et fonctions Neon.
 
-## 2. Flux « ajouter un livre »
+## 2. Flux « ajouter un livre » (en place à l'étape 5)
 
-1. Scan du code-barres ou saisie de l'ISBN.
-2. Recherche Open Library, puis Google Books si rien.
-3. Fiche pré-remplie, corrigeable à la main.
-4. Calcul de l'épaisseur, suggestion d'étagère.
-5. Enregistrement via la Data API : les métadonnées sont copiées en base.
+1. Page Scanner : caméra en direct, photo, ou saisie de l'ISBN (`js/scan/scanner.js`, `js/books/isbn.js`).
+2. Recherche (`js/books/lookup.js`) : table `books` de la base (cache) → Open Library → Google Books. Rien trouvé → formulaire manuel, ISBN pré-rempli.
+3. Doublon : si la fiche est déjà au catalogue et qu'un exemplaire existe dans la librairie, l'appli demande s'il s'agit d'un exemplaire de plus.
+4. Épaisseur (`js/domain/thickness.js`) et suggestion « premier emplacement libre » (`js/domain/placement.js`), calculées dans le navigateur à partir de l'arbre lu par `repo.loadStructure`.
+5. Confirmation : Ranger ici / Choisir une autre étagère / Ranger plus tard. Alors seulement : fiche ajoutée à `books` si elle n'y est pas (`repo.saveBook`), puis exemplaire ajouté à `copies` (`repo.addCopy`).
 
 Flux « première connexion » : inscription, saisie du code reçu par e-mail, puis appel `ensure_personal_library(nom)` (D-016).
 
@@ -49,8 +49,9 @@ Flux « première connexion » : inscription, saisie du code reçu par e-mail, p
 
 ```
 librairie-virtuelle/
-├─ index.html
-├─ manifest.webmanifest
+├─ index.html          version publiée (racine)
+├─ preview/            version de test : même arborescence que la racine (+ tests/), D-023
+├─ manifest.webmanifest  (prévu, pas encore créé)
 ├─ css/
 │  └─ app.css
 ├─ js/
@@ -62,19 +63,22 @@ librairie-virtuelle/
 │  │  ├─ repo.js           seule porte d'accès aux données
 │  │  └─ neon-repo.js      seul fichier qui connaît Neon
 │  ├─ books/
-│  │  ├─ lookup.js         Open Library → Google Books → manuel
+│  │  ├─ lookup.js         base (cache) → Open Library → Google Books → manuel
+│  │  ├─ http.js           lecture JSON avec délai maximum et erreurs typées
 │  │  ├─ openlibrary.js
 │  │  ├─ googlebooks.js
 │  │  └─ isbn.js           validation, ISBN-10 → ISBN-13
 │  ├─ scan/
 │  │  └─ scanner.js        caméra + lecture du code-barres
-│  └─ domain/
-│     ├─ thickness.js      épaisseur estimée
-│     └─ placement.js      premier emplacement libre
+│  ├─ domain/
+│  │  ├─ thickness.js      épaisseur estimée
+│  │  └─ placement.js      premier emplacement libre
+│  └─ ui/scan.js        page Scanner et confirmation
 ├─ locales/
 │  ├─ fr.json
 │  └─ en.json
-├─ vendor/             bibliothèques figées (SDK Neon, barcode-detector, .wasm)
+├─ vendor/             bibliothèques figées : neon.js, barcode-detector.js, zxing_reader.wasm
+├─ tests/              (dans preview/) tests Node de la logique : node --test preview/tests/domain.test.mjs
 ├─ db/
 │  ├─ migrations/      schéma SQL versionné (tables, RLS, GRANT)
 │  └─ tests/           test RLS à deux utilisateurs
@@ -103,7 +107,8 @@ librairie-virtuelle/
 - **Google Books en secours** : second catalogue pour combler les trous du premier.
 - **Métadonnées copiées en base à l'ajout** : une fois le livre enregistré, l'appli ne dépend plus des API.
 - **Couvertures stockées comme URL** : pas de stockage d'images à gérer ni à migrer.
-- **Scan avec `barcode-detector`** *(proposition, voir SCAN.md)* : même API que le navigateur, avec repli WebAssembly sur iPhone.
-- **Bibliothèques figées dans `vendor/`** *(proposition)* : pas de CDN à l'exécution, versions maîtrisées.
+- **Scan avec `barcode-detector`** (D-024, voir SCAN.md) : même API que le navigateur, avec repli WebAssembly sur iPhone ; photo en secours avec le même moteur.
+- **Bibliothèques figées dans `vendor/`** : pas de CDN à l'exécution, versions maîtrisées (`neon.js`, `barcode-detector.js`, `zxing_reader.wasm`).
 - **Textes dans `locales/fr.json` et `en.json`** : ajouter une langue, c'est ajouter un fichier.
 - **CSS mobile-first sans framework** *(proposition)* : feuille légère, les grands écrans sont traités en complément.
+- **Test avant publication** (D-023) : `preview/` sur GitHub Pages, même base ; la racine n'est mise à jour qu'après validation. L'artefact Claude ne convient pas (connexions externes et caméra bloquées).

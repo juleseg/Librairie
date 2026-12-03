@@ -34,7 +34,18 @@ export const neon = {
   selectShelves: (cabinetIds) => run(() =>
     client.from('shelves').select('id, cabinet_id, name, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
   selectCopyShelves: (shelfIds) => run(() =>
-    client.from('copies').select('shelf_id').in('shelf_id', shelfIds).range(0, 9999)),
+    client.from('copies').select('shelf_id, book_id, thickness_cm').in('shelf_id', shelfIds).range(0, 9999)),
+
+  // Livres et exemplaires.
+  selectBookPages: (bookIds) => run(() =>
+    client.from('books').select('id, pages').in('id', bookIds).range(0, 9999)),
+  selectBookByIsbn: (isbn) => run(() =>
+    client.from('books').select('id, isbn, title, authors, cover_url, pages, source').eq('isbn', isbn).maybeSingle()),
+  insertBook: (book) => run(() =>
+    client.from('books').insert(book).select('id, isbn, title, authors, cover_url, pages, source').single()),
+  countCopiesOfBook: (libraryId, bookId) => run(() =>
+    client.from('copies').select('id').eq('library_id', libraryId).eq('book_id', bookId)),
+  insertCopy: (copy) => run(() => client.from('copies').insert(copy).select('id').single()),
   // Écritures : renvoient la ligne (insert) ou la liste des lignes touchées (update, delete).
   // Une liste vide = rien n'a été touché (ligne absente ou non visible par la RLS).
   insertRow: (table, row) => run(() => client.from(table).insert(row).select('id').single()),

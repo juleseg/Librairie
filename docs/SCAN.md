@@ -1,4 +1,6 @@
-# Plan de scan — code-barres ISBN (EAN-13)
+# Scan — code-barres ISBN (EAN-13)
+
+État au 3 décembre 2026 (étape 5) : option A retenue et codée dans `preview/` (D-024), puis publiée à la racine. Le § 7 décrit ce qui est en place.
 
 ## 1. Contexte
 
@@ -49,6 +51,26 @@
 - iPhone (Safari) et Android (Chrome).
 - Faible lumière, couverture brillante, code abîmé.
 - Dix livres réels, dont deux anciens.
+
+## 7. Ce qui est en place (étape 5)
+
+Fichiers : `js/scan/scanner.js` (moteur, caméra, photo), `js/books/isbn.js` (validation, ISBN-10 → 13), `js/ui/scan.js` (écrans), `vendor/barcode-detector.js` + `vendor/zxing_reader.wasm`.
+
+- **Moteur** : `BarcodeDetector` natif s'il annonce `ean_13` (Chrome Android), sinon `barcode-detector` 3.2.5 (ZXing-C++ en WebAssembly). Le module et le `.wasm` ne sont chargés que si le natif manque ; le `.wasm` vient de `vendor/` (aucun CDN, vérifié : aucune requête hors du site pendant une lecture).
+- **Trois entrées, toujours visibles** sur la page Scanner :
+  1. *Scanner avec la caméra* : caméra arrière (`facingMode: environment`, 1280×720 idéal), vidéo `playsinline` et muette, une image toutes les 150 ms, `ean_13` seul ; un code n'est accepté qu'après **deux lectures identiques de suite** ; caméra coupée dès la lecture, en quittant la page, ou quand le téléphone se verrouille.
+  2. *Prendre une photo du code-barres* : champ fichier `accept="image/*" capture="environment"` (ouvre l'appareil photo du téléphone) ; même moteur ; essai sur l'image réduite à 1600 px, puis en taille réelle.
+  3. *Saisie de l'ISBN* : 10 ou 13 chiffres, tirets et espaces acceptés ; ISBN-10 converti en ISBN-13.
+- **Filtre** : 13 chiffres, préfixe 978/979, clé de contrôle ; un autre EAN-13 (prix, magasin) est ignoré.
+- **Erreurs affichées** : caméra refusée, absente, occupée, indisponible ; lecteur qui ne démarre pas ; photo illisible ; aucun ISBN sur la photo ; ISBN invalide. Dans tous les cas, photo et saisie restent possibles.
+
+Tests faits le 3 décembre 2026 (Chromium sans détecteur natif, donc repli WebAssembly) :
+
+- code-barres ISBN net → lu ; EAN-13 non livre (`4006381333931`) → ignoré ; photo 3000×4000 px avec code penché de 4° → lu ;
+- caméra simulée filmant un code-barres → livre trouvé, caméra coupée ;
+- sans caméra → « Aucune caméra trouvée » ; fichier qui n'est pas une image → « Impossible d'ouvrir cette photo ».
+
+Reste à faire (§ 6) : iPhone Safari et Android Chrome réels, faible lumière, couverture brillante, dix livres dont deux anciens.
 
 ## Sources
 

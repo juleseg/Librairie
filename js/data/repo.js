@@ -90,15 +90,23 @@ export const repo = {
       const cabinets = rooms.length ? (await neon.selectCabinets(rooms.map((r) => r.id))) || [] : [];
       const shelves = cabinets.length ? (await neon.selectShelves(cabinets.map((c) => c.id))) || [] : [];
       const copies = shelves.length ? (await neon.selectCopyShelves(shelves.map((s) => s.id))) || [] : [];
-      const books = new Map();
-      copies.forEach((c) => books.set(c.shelf_id, (books.get(c.shelf_id) || 0) + 1));
+      // Pages des livres posés : sert à estimer la place occupée quand l'épaisseur n'a pas été saisie.
+      const bookIds = [...new Set(copies.map((c) => c.book_id))];
+      const pages = new Map(((bookIds.length ? await neon.selectBookPages(bookIds) : []) || []).map((b) => [b.id, b.pages]));
+      const onShelf = new Map();
+      copies.forEach((c) => {
+        const list = onShelf.get(c.shelf_id) || [];
+        list.push({ thickness_cm: c.thickness_cm == null ? null : Number(c.thickness_cm), pages: pages.get(c.book_id) ?? null });
+        onShelf.set(c.shelf_id, list);
+      });
       return {
         rooms: rooms.map((r) => ({
           id: r.id, name: r.name,
           cabinets: cabinets.filter((c) => c.room_id === r.id).map((c) => ({
             id: c.id, name: c.name,
             shelves: shelves.filter((s) => s.cabinet_id === c.id).map((s) => ({
-              id: s.id, name: s.name, width: Number(s.width_cm), books: books.get(s.id) || 0,
+              id: s.id, name: s.name, width: Number(s.width_cm),
+              books: (onShelf.get(s.id) || []).length, copies: onShelf.get(s.id) || [],
             })),
           })),
         })),
@@ -121,4 +129,49 @@ export const repo = {
   deleteNode: (kind, id) => wrap(async () => {
     touched(await neon.deleteRow(KINDS[kind].table, id));
   }),
+
+  // Catalogue commun (books) : lecture par ISBN, ajout (D-014). Les fiches existantes ne sont jamais modifiées.
+  findBookByIsbn: (isbn) => wrap(async () => toBook(await neon.selectBookByIsbn(isbn))),
+  // Enregistre la fiche si l'ISBN n'est pas encore au catalogue ; renvoie la fiche de la base.
+  saveBook: (draft) => wrap(async () => {
+    const row = cleanBook(draft);
+    if (row.isbn) {
+      const existing = await neon.selectBookByIsbn(row.isbn);
+      if (existing) return toBook(existing);
+    }
+    try {
+      return toBook(await neon.insertBook(row));
+    } catch (e) {
+      // Ajouté entre-temps par un autre compte (ISBN unique) : on relit la fiche.
+      if (row.isbn && /23505|duplicate key|unique/i.test(`${e?.code} ${e?.message}`)) {
+        const again = await neon.selectBookByIsbn(row.isbn);
+        if (again) return toBook(again);
+      }
+      throw e;
+    }
+  }),
+  // Nombre d'exemplaires de ce livre déjà présents dans la librairie (doublon).
+  countCopies: (libraryId, bookId) => wrap(async () => ((await neon.countCopiesOfBook(libraryId, bookId)) || []).length),
+  // shelfId vide = livre non rangé (D-012). thicknessCm : seulement une épaisseur saisie à la main (D-008).
+  addCopy: ({ libraryId, bookId, shelfId = null, thicknessCm = null }) => wrap(async () => {
+    const res = await neon.insertCopy({ library_id: libraryId, book_id: bookId, shelf_id: shelfId, thickness_cm: thicknessCm });
+    return res.id;
+  }),
 };
+
+function toBook(r) {
+  if (!r) return null;
+  return { id: r.id, isbn: r.isbn, title: r.title, authors: r.authors || [], cover_url: r.cover_url, pages: r.pages, source: r.source };
+}
+
+// Fiche propre avant envoi : mêmes règles que la base (DATABASE.md § 3).
+function cleanBook(d) {
+  const title = String(d?.title ?? '').trim().slice(0, 500);
+  if (!title) throw bad('title_empty');
+  const isbn = /^[0-9]{13}$/.test(d?.isbn ?? '') ? d.isbn : null;
+  const pages = Number.isInteger(d?.pages) && d.pages >= 1 && d.pages <= 20000 ? d.pages : null;
+  const cover = /^https:\/\//.test(d?.cover_url ?? '') ? d.cover_url : null;
+  const authors = (d?.authors || []).map((a) => String(a).trim()).filter(Boolean).slice(0, 20);
+  const source = ['openlibrary', 'googlebooks', 'manual'].includes(d?.source) ? d.source : 'manual';
+  return { isbn, title, authors, pages, cover_url: cover, source };
+}

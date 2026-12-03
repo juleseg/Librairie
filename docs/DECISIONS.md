@@ -112,13 +112,37 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Raison : mobile-first (D-007), une main, et textes toujours traduits (D-006). Pas de borne 1–500 dans la base : elle reste à 0–10 000 pour ne pas toucher au schéma existant ; le front est la seule règle d'usage.
 - Conséquence : `sort_order` n'est jamais envoyé par le front (D-009) ; il n'y a pas encore de réordonnancement. Le compteur de livres par étagère lit au plus 10 000 exemplaires par chargement : le contrôle de la base reste, lui, exact.
 
+## Décisions prises (3 décembre 2026, étape 5)
+
+### D-023 — Tester dans `preview/` sur GitHub Pages, publier à la racine après validation
+- Décision voulue au départ : « artefact Claude d'abord, GitHub après validation ». Essayée puis abandonnée le jour même : le cadre de l'artefact refuse toute connexion vers un autre site (Neon Auth, Data API, Open Library, Google Books) et l'accès à la caméra. L'artefact a été supprimé.
+- Décision retenue : le développement se fait dans `preview/`, copie complète de l'appli servie sur https://juleseg.github.io/Librairie/preview/, avec un bandeau « Version de test ». Même `config.js`, même base Neon, même origine (aucun réglage Neon). Seul `preview/` est poussé pendant le développement ; après « valide, pousse sur Git », `preview/` est recopié à la racine (procédure : `DEPLOY.md` § 0).
+- Raison : tester dans les vraies conditions (HTTPS, caméra, base, catalogues) sans toucher la version publiée.
+- Conséquence : les données créées en test sont réelles (même base). Les documents de `docs/` ne sont poussés qu'avec la validation. Le bandeau dépend du chemin `/preview/`, donc la copie à la racine n'a rien à retirer.
+
+### D-024 — Scan : `barcode-detector` + photo en secours (valide P-02)
+- Décision : moteur natif `BarcodeDetector` quand il lit `ean_13`, sinon `barcode-detector` 3.2.5 (ZXing en WebAssembly) figé dans `vendor/` avec `zxing_reader.wasm`. Trois entrées toujours visibles : caméra en direct, photo (champ fichier avec capture caméra, même moteur), saisie de l'ISBN. Validation : `ean_13`, 978/979, clé de contrôle, deux lectures identiques de suite.
+- Raison : la caméra en direct peut être refusée ou indisponible ; la photo passe par l'appareil photo du téléphone et marche partout.
+- Conséquence : ~44 Ko de JavaScript et ~925 Ko de WebAssembly chargés seulement si le détecteur natif manque (iPhone). Régénération : `DEPLOY.md` § 5 bis.
+
+### D-025 — Recherche du livre et catalogue (valide P-06, précise D-002 et D-014)
+- Décision : ordre table `books` (cache) → Open Library → Google Books → saisie manuelle (ISBN pré-rempli, jamais bloquante). La fiche n'est écrite dans `books` qu'au moment de ranger (ou « ranger plus tard »), pas pendant la recherche. Couverture Open Library : URL par identifiant de couverture (`/b/id/<id>-M.jpg`). Couverture Google Books : vignette du volume (identifiant Google, pas l'ISBN), passée en `https`. Sans couverture : titre sur fond de couleur.
+- Raison : pas de fiche orpheline si l'ajout est abandonné ; respect de la règle « jamais d'URL par ISBN ».
+- Conséquence : Google Books exige une clé en pratique (quota commun épuisé, 429 constaté le 3 décembre 2026) : `GOOGLE_BOOKS_KEY` dans `js/config.js`. Si un seul catalogue échoue et que l'autre ne trouve rien, l'écran manuel le signale.
+
+### D-026 — Confirmation et rangement
+- Décision : l'épaisseur affichée est l'estimation (D-008), modifiable ; elle n'est enregistrée dans `copies.thickness_cm` que si elle a été modifiée. Place restante = largeur − somme des épaisseurs des exemplaires posés (saisie, sinon estimation par les pages, sinon 2,5 cm). « Choisir une autre étagère » liste toutes les étagères avec leur place libre ; celles où le livre ne tient pas sont marquées « trop juste » mais restent choisissables (l'estimation peut se tromper). Doublon : détecté quand l'ISBN est déjà au catalogue et qu'un exemplaire existe dans la librairie ; l'appli demande s'il s'agit d'un exemplaire de plus.
+- Raison : l'utilisateur voit le vrai rayonnage et garde le dernier mot ; la règle de suggestion reste simple (D-005).
+- Conséquence : logique isolée dans `js/domain/thickness.js` et `placement.js`, testée par `node --test preview/tests/` ; aucune migration nécessaire (`books` et `copies` avaient déjà tout).
+
 ## Propositions à valider
 
-- P-02 — Scan avec `barcode-detector` (voir SCAN.md).
-- P-06 — Couvertures en URL ; métadonnées copiées en base à l'ajout.
+Aucune en attente.
 
-Adoptées à l'étape 3 : P-01 (front sans build, modules ES), P-03 (une seule couche d'accès aux données).
+Adoptées à l'étape 3 : P-01 (front sans build, modules ES), P-03 (une seule couche d'accès aux données). Adoptées à l'étape 5 : P-02 (scan, D-024), P-06 (couvertures en URL, métadonnées copiées à l'ajout, D-025).
 
 ## Questions ouvertes
+
+- Q-07 — Clé Google Books : à créer par Jules et à mettre dans `js/config.js` (voir `DEPLOY.md` § 4).
 
 - Q-06 — Mise en ligne et test réel de l'étape 3 : le dépôt `juleseg/librairie` est créé et le contenu poussé sur `main` (étape 3 bis). GitHub Pages est activé et la page de connexion vérifiée (URL avec majuscule : `/Librairie/`). Reste le test réel d'inscription par Jules (`docs/DEPLOY.md` § 3).

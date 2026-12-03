@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.3.0 — 3 décembre 2026 (étape 5 : scan et rangement) — publié à la racine
+
+- Méthode : version de test `preview/` sur https://juleseg.github.io/Librairie/preview/ avec bandeau « Version de test » ; la racine (0.2.0) n'a changé qu'après validation (D-023). Essai d'artefact Claude abandonné et artefact supprimé.
+- Accueil : gros bouton **Scanner un livre**.
+- Page Scanner : caméra en direct (caméra arrière, deux lectures identiques, arrêt automatique), photo du code-barres, saisie de l'ISBN (ISBN-10 converti). Moteur `barcode-detector` 3.2.5 + `zxing_reader.wasm` dans `vendor/`, sans CDN (D-024).
+- Recherche : catalogue de la base → Open Library → Google Books ; introuvable → fiche manuelle avec ISBN pré-rempli (D-025).
+- Confirmation : couverture (ou titre sur fond de couleur), titre, auteur, épaisseur modifiable, emplacement proposé en toutes lettres ; Ranger ici / Choisir une autre étagère (place libre) / Ranger plus tard. Doublon signalé (D-026).
+- Logique dans `js/domain/thickness.js` et `placement.js` ; 11 tests Node (`node --test preview/tests/`).
+- Données : `repo.js` gagne `findBookByIsbn`, `saveBook`, `countCopies`, `addCopy` ; `loadStructure` renvoie aussi les exemplaires posés (place occupée). Aucune migration.
+- Textes FR/EN ; erreurs visibles : caméra refusée/absente/occupée, photo illisible ou sans ISBN, ISBN invalide, réseau absent, catalogues indisponibles.
+- Connu : Google Books sans clé renvoie 429 (quota commun épuisé) → clé à ajouter dans `config.js`.
+- Publication : `preview/` recopié à la racine après « valide, pousse sur Git » (3 décembre 2026) ; `preview/` reste en place pour l'étape suivante.
+
 ## 0.2.0 — 3 décembre 2026 (étape 4 : structure de rangement)
 
 - Nouvelle page **Rangement** (bouton sur l'accueil) : pièces, armoires dans une pièce, étagères dans une armoire. Créer, renommer, supprimer ; étagères : largeur en cm modifiable (obligatoire, 1 à 500, défaut 80).

@@ -4,6 +4,7 @@ import { app, esc } from './ui/dom.js';
 import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
 import { renderHome } from './ui/home.js';
 import { renderStructure } from './ui/structure.js';
+import { renderScan } from './ui/scan.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
 let current = { name: 'login', data: {} };
@@ -13,6 +14,7 @@ const ctx = {
   async onLoggedIn() { await showHome(); },
   openHome(lib) { current = { name: 'home', data: lib }; renderHome(ctx, lib); },
   openStructure(lib) { current = { name: 'structure', data: lib }; return renderStructure(ctx, lib); },
+  openScan(lib) { current = { name: 'scan', data: lib }; return renderScan(ctx, lib); },
 };
 
 async function showHome() {
@@ -34,15 +36,33 @@ async function showHome() {
 }
 
 function rerender() {
+  showPreviewBanner();
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
   if (current.name === 'home') renderHome(ctx, current.data);
   else if (current.name === 'structure') renderStructure(ctx, current.data, { cached: true });
+  else if (current.name === 'scan') renderScan(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
+}
+
+// Bandeau « Version de test » : affiché seulement sous /preview/ (disparaît tout seul une fois recopié à la racine).
+const IS_PREVIEW = /\/preview\//.test(location.pathname);
+function showPreviewBanner() {
+  if (!IS_PREVIEW) return;
+  let b = document.getElementById('preview-banner');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'preview-banner';
+    b.className = 'preview-banner';
+    b.setAttribute('role', 'note');
+    document.body.prepend(b);
+  }
+  b.textContent = t('preview.banner');
 }
 
 async function start() {
   await setLang(detectLang());
+  showPreviewBanner();
   const sel = document.getElementById('lang');
   sel.value = getLang();
   sel.onchange = async () => { await setLang(sel.value, { remember: true }); rerender(); };

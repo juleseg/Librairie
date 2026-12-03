@@ -1,5 +1,28 @@
 # Déploiement, tests et configuration
 
+## 0. Méthode de travail : `preview/` d'abord, racine après validation (D-023)
+
+- **Version publiée** : https://juleseg.github.io/Librairie/ (racine du dépôt). Ne change qu'après validation.
+- **Version de test** : https://juleseg.github.io/Librairie/preview/ (dossier `preview/`). Même `config.js`, même base Neon (`main`), même compte : les livres ajoutés en test sont de vrais livres. Un bandeau « Version de test » s'affiche en haut (il dépend du chemin `/preview/` et disparaît tout seul à la racine).
+- Pas de réglage Neon à faire : l'origine `https://juleseg.github.io` est la même pour les deux.
+
+Procédure :
+
+1. Claude développe uniquement dans `preview/` et ne pousse que `preview/` (`git add preview`).
+2. Jules teste sur son téléphone l'URL `/Librairie/preview/`.
+3. Après le message « valide, pousse sur Git », Claude recopie `preview/` vers la racine, puis pousse :
+   ```sh
+   # depuis la racine du dépôt : remplace uniquement les fichiers de l'appli (db/, docs/, preview/ ne sont pas touchés)
+   for d in css js locales vendor; do rm -rf "./$d" && cp -r "preview/$d" "./$d"; done
+   cp preview/index.html ./index.html
+   git add index.html css js locales vendor docs README.md && git commit && git push
+   ```
+   Le bandeau disparaît à la racine ; `preview/` reste en place pour l'étape suivante. Les documents de `docs/` sont poussés à ce moment-là.
+
+Cache : GitHub Pages fait garder les fichiers 10 minutes par le navigateur. Juste après une mise à jour, un mélange d'ancien et de nouveau fichiers peut casser une page. Attendre 10 minutes, ou recharger sans cache (ordinateur : Ctrl+Maj+R ; téléphone : fermer l'onglet et le rouvrir, ou vider le cache du site).
+
+L'artefact Claude a été essayé puis abandonné (D-023) : le cadre de l'artefact bloque les connexions vers Neon et vers les catalogues, et la caméra.
+
 ## 1. Déployer (GitHub Pages)
 
 Le dépôt est public : `juleseg/librairie` (GitHub a renommé le dépôt `Librairie` : l'URL Pages contient la majuscule). Aucun build : les fichiers du dépôt sont ceux qui sont servis.
@@ -77,10 +100,36 @@ select (select count(*) from public.cabinets c where not exists (select 1 from p
 
 Isolation : se connecter avec un 2e compte (autre e-mail, code reçu) : le Rangement doit être vide, avec « Créez votre première pièce ».
 
+## 3 ter. Tester le scan et le rangement (étape 5)
+
+Sur https://juleseg.github.io/Librairie/ (ou `/preview/` pour une version de test), connecté, avec au moins une pièce, une armoire et deux étagères :
+
+1. Accueil > **Scanner un livre** > **Scanner avec la caméra** : autoriser la caméra, viser le code-barres. Le livre est trouvé après deux lectures identiques et la caméra s'éteint.
+2. Écran « Où ranger ce livre ? » : couverture, titre, auteur, épaisseur estimée, emplacement proposé en toutes lettres. **Ranger ici** → « Rangé : Pièce > Armoire > Étagère ».
+3. **Scanner un autre livre** > **Prendre une photo du code-barres** : même résultat.
+4. Saisie : un ISBN-10 (par exemple `2070612759`) doit trouver le même livre que `9782070612758` ; un ISBN faux affiche « ISBN invalide ».
+5. Rescanner le même livre : « Déjà dans ta librairie… 2e exemplaire ? ».
+6. Modifier l'épaisseur (par exemple 30) : la suggestion change ; **Choisir une autre étagère** liste la place libre, « trop juste » en rouge.
+7. **Ranger plus tard** : « Ajouté sans emplacement ».
+8. ISBN inconnu (par exemple `9791000000022`) : formulaire avec l'ISBN pré-rempli ; titre obligatoire ; pages entre 1 et 20 000.
+9. Refuser la caméra : message clair, la photo et la saisie restent possibles. Mode avion : message « Pas de connexion ».
+
+Contrôle SQL (console Neon, branche `main`) :
+
+```sql
+select b.isbn, b.title, b.source, b.pages, c.thickness_cm, s.name as etagere, c.created_at
+from public.copies c join public.books b on b.id = c.book_id
+left join public.shelves s on s.id = c.shelf_id
+order by c.created_at desc limit 20;
+```
+
+`thickness_cm` n'est rempli que si l'épaisseur a été modifiée à la main (D-008) ; `etagere` vide = rangé plus tard.
+
 ## 4. Changer la configuration
 
 - URL de Neon Auth et de la Data API : `js/config.js` uniquement. Ce sont des URL publiques, sans secret.
 - Les valeurs actuelles correspondent au projet Neon `librairie`, branche `main`.
+- Clé Google Books : `GOOGLE_BOOKS_KEY` dans `js/config.js` (vide = sans clé). Sans clé, Google applique un quota commun à tous les sites, épuisé en pratique (erreur 429 constatée le 3 décembre 2026) : une clé est nécessaire pour que le secours fonctionne. Créer la clé dans Google Cloud Console (API « Books API » activée), et la restreindre aux référents HTTP `https://juleseg.github.io/*` et à l'API Books seule. Ce n'est pas un secret (elle est visible dans la page), la restriction empêche son usage ailleurs.
 - Changer de branche Neon (par exemple pour des essais) : remplacer les deux URL par celles de la branche, et ajouter l'origine utilisée dans Auth et Data API de cette branche.
 
 ## 5. Régénérer `vendor/neon.js`
@@ -94,8 +143,22 @@ npx esbuild entry.js --bundle --format=esm --minify --platform=browser --outfile
 
 Copier `neon.js` dans `vendor/`. Ne pas changer de version sans refaire le test du § 3. Le fichier a été régénéré ainsi le 3 décembre 2026 (étape 3 bis, ~636 Ko), car il manquait dans la copie du projet Claude.
 
+## 5 bis. Régénérer `vendor/barcode-detector.js` et `vendor/zxing_reader.wasm`
+
+```sh
+mkdir bd && cd bd && npm init -y
+npm i barcode-detector@3.2.5 esbuild
+printf "export { BarcodeDetector, prepareZXingModule } from 'barcode-detector/ponyfill';\n" > entry.js
+npx esbuild entry.js --bundle --format=esm --minify --platform=browser --outfile=barcode-detector.js
+cp barcode-detector.js node_modules/zxing-wasm/dist/reader/zxing_reader.wasm ../vendor/
+```
+
+Versions figées le 3 décembre 2026 : barcode-detector 3.2.5, zxing-wasm 3.1.8 (`zxing_reader.wasm`, ~925 Ko, sha256 `8451d7fe…8188f3d`). `js/scan/scanner.js` indique au module où trouver le `.wasm` (`locateFile`) : sans cela, il le téléchargerait depuis un CDN.
+
 ## 6. Problèmes connus
 
 - Un e-mail non vérifié qui se connecte reçoit un nouveau code automatiquement.
 - Le mot de passe oublié suppose que l'envoi de code `forget-password` est actif dans Neon Auth ; à confirmer au premier essai réel.
 - En local (`localhost`), la lecture de la librairie échoue : le CORS de la Data API n'autorise que `juleseg.github.io`.
+- Google Books sans clé : quota commun épuisé (429). Tant qu'il n'y a pas de clé, seuls le catalogue de la base et Open Library répondent ; un livre absent d'Open Library passe par la saisie manuelle, avec le message « Un des deux catalogues n'a pas répondu ».
+- Tests automatiques de la logique : `node --test preview/tests/domain.test.mjs` (épaisseur, placement, ISBN). Avec Node 22, il faut donner le nom du fichier : le dossier seul échoue.
