@@ -1,0 +1,54 @@
+import { detectLang, setLang, getLang, t } from './i18n.js';
+import { repo } from './data/repo.js';
+import { app, esc } from './ui/dom.js';
+import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
+import { renderHome } from './ui/home.js';
+
+const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
+let current = { name: 'login', data: {} };
+
+const ctx = {
+  go(name, data = {}) { current = { name, data }; screens[name](ctx, data); },
+  async onLoggedIn() { await showHome(); },
+};
+
+async function showHome() {
+  app().innerHTML = `<p>${t('common.loading')}</p>`;
+  try {
+    // Après chaque connexion : ensure_personal_library(nom) puis lecture de la librairie.
+    const lib = await repo.loadPersonalLibrary(t('home.defaultLibraryName'));
+    current = { name: 'home', data: lib };
+    renderHome(ctx, lib);
+  } catch (e) {
+    console.error(e);
+    const key = ['network', 'too_many'].includes(e.code) ? `err.${e.code}` : 'err.unknown';
+    app().innerHTML = `<div class="msg error" role="alert">${esc(t(key))}</div>
+      <div class="stack"><button id="retry">${t('common.retry')}</button>
+      <button class="secondary" id="out">${t('home.logout')}</button></div>`;
+    app().querySelector('#retry').onclick = showHome;
+    app().querySelector('#out').onclick = async () => { try { await repo.signOut(); } catch {} ctx.go('login'); };
+  }
+}
+
+function rerender() {
+  document.title = t('app.title');
+  document.getElementById('brand').textContent = t('app.title');
+  if (current.name === 'home') renderHome(ctx, current.data);
+  else screens[current.name](ctx, current.data);
+}
+
+async function start() {
+  await setLang(detectLang());
+  const sel = document.getElementById('lang');
+  sel.value = getLang();
+  sel.onchange = async () => { await setLang(sel.value, { remember: true }); rerender(); };
+  document.title = t('app.title');
+  document.getElementById('brand').textContent = t('app.title');
+  if (await repo.hasSession()) await showHome();
+  else ctx.go('login');
+}
+
+start().catch((e) => {
+  console.error(e);
+  app().textContent = 'Erreur de chargement / Loading error';
+});
