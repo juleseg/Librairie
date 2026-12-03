@@ -2,7 +2,7 @@
 // Aucun accès direct aux données : tout passe par js/data/repo.js (et js/books/lookup.js pour les catalogues).
 import { repo } from '../data/repo.js';
 import { t } from '../i18n.js';
-import { app, esc, showMessage, showError, clearMessage, busy } from './dom.js';
+import { app, esc, showMessage, showError, clearMessage, busy, shelfName } from './dom.js';
 import { normalizeIsbn } from '../books/isbn.js';
 import { lookupBook } from '../books/lookup.js';
 import { startLiveScan, readIsbnFromPhoto } from '../scan/scanner.js';
@@ -17,7 +17,8 @@ let s = {};                      // état de l'ajout en cours
 
 const fmt = (n) => roundCm(n).toLocaleString(document.documentElement.lang || 'fr');
 const authorsText = (b) => (b.authors?.length ? b.authors.join(', ') : t('scan.unknownAuthor'));
-const pathText = (path) => path.join(' > ');
+// « Salon > Armoire A > Étagère 2 » : pièce et armoire viennent de la base, l'étagère est calculée (numéro + langue).
+const placeText = (shelf) => [...shelf.path, shelfName(shelf.number)].join(' > ');
 
 function stopCamera() {
   if (live) { live.stop(); live = null; }
@@ -131,7 +132,7 @@ function viewConfirm() {
 }
 
 function viewDone() {
-  const where = s.donePath ? t('scan.doneShelf', { path: pathText(s.donePath) }) : t('scan.doneLater');
+  const where = s.doneShelf ? t('scan.doneShelf', { path: placeText(s.doneShelf) }) : t('scan.doneLater');
   return `<h1>${t('scan.doneTitle')}</h1>
     ${bookCard(s.book)}
     <div class="msg ok" role="status">${esc(where)}</div>
@@ -166,7 +167,7 @@ function updateConfirm() {
   here.disabled = !s.suggestion;
   if (r.status === 'ok') {
     box.className = 'suggest';
-    box.innerHTML = `<span>${t('scan.suggested')}</span><strong>${esc(pathText(r.shelf.path))}</strong>
+    box.innerHTML = `<span>${t('scan.suggested')}</span><strong>${esc(placeText(r.shelf))}</strong>
       <span class="hint">${esc(t('scan.freeAfter', { free: fmt(r.shelf.free), need: fmt(th.value) }))}</span>`;
   } else {
     box.className = 'suggest error';
@@ -177,7 +178,7 @@ function updateConfirm() {
   const shelves = orderedShelves(s.tree);
   list.innerHTML = shelves.length
     ? `<ul class="shelves">${shelves.map((sh) => `<li><button class="secondary shelf${fits(sh, th.value) ? '' : ' tight'}" data-action="place" data-id="${sh.id}">
-        <span>${esc(pathText(sh.path))}</span>
+        <span>${esc(placeText(sh))}</span>
         <span class="meta">${esc(t(fits(sh, th.value) ? 'scan.free' : 'scan.freeTight', { free: fmt(Math.max(0, sh.free)) }))}</span></button></li>`).join('')}</ul>`
     : `<p>${t('scan.noShelves')}</p>`;
 }
@@ -232,7 +233,7 @@ async function save(button, shelf) {
     const book = s.book.id ? s.book : await repo.saveBook(s.book);
     s.book = book;
     await repo.addCopy({ libraryId: lib.id, bookId: book.id, shelfId: shelf?.id ?? null, thicknessCm: th.manual });
-    s.donePath = shelf ? shelf.path : null;
+    s.doneShelf = shelf ?? null;
     go('done');
   });
 }

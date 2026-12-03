@@ -20,7 +20,8 @@ export function orderedShelves(tree) {
   for (const r of tree?.rooms ?? []) {
     for (const c of r.cabinets ?? []) {
       for (const s of c.shelves ?? []) {
-        out.push({ id: s.id, path: [r.name, c.name, s.name], width: Number(s.width), free: freeSpace(s) });
+        // path : pièce et armoire ; le nom de l'étagère est calculé par l'interface à partir de number.
+        out.push({ id: s.id, path: [r.name, c.name], number: s.number, width: Number(s.width), free: freeSpace(s) });
       }
     }
   }

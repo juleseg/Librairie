@@ -30,9 +30,9 @@ export const neon = {
   selectRooms: (libraryId) => run(() =>
     client.from('rooms').select('id, name, sort_order').eq('library_id', libraryId).order('sort_order', { ascending: true })),
   selectCabinets: (roomIds) => run(() =>
-    client.from('cabinets').select('id, room_id, name, sort_order').in('room_id', roomIds).order('sort_order', { ascending: true })),
+    client.from('cabinets').select('id, room_id, name, sort_order, shelf_width_cm').in('room_id', roomIds).order('sort_order', { ascending: true })),
   selectShelves: (cabinetIds) => run(() =>
-    client.from('shelves').select('id, cabinet_id, name, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
+    client.from('shelves').select('id, cabinet_id, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
   selectCopyShelves: (shelfIds) => run(() =>
     client.from('copies').select('shelf_id, book_id, thickness_cm').in('shelf_id', shelfIds).range(0, 9999)),
 
