@@ -109,4 +109,4 @@ Adoptées à l'étape 3 : P-01 (front sans build, modules ES), P-03 (une seule c
 
 ## Questions ouvertes
 
-- Q-06 — Mise en ligne et test réel de l'étape 3 : la création du dépôt GitHub n'a pas pu être faite depuis la session (aucun accès GitHub). À faire par Jules (`docs/DEPLOY.md` § 1), puis à tester (§ 3).
+- Q-06 — Mise en ligne et test réel de l'étape 3 : le dépôt `juleseg/librairie` est créé et le contenu poussé sur `main` (étape 3 bis). Reste à activer GitHub Pages (réglage non accessible depuis la session, `docs/DEPLOY.md` § 1), puis à faire le test réel (§ 3).
