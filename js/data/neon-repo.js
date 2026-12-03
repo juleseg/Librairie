@@ -25,4 +25,19 @@ export const neon = {
   rpc: (fn, args) => run(() => client.rpc(fn, args)),
   selectLibraries: () => run(() =>
     client.from('libraries').select('id, name, created_at').order('created_at', { ascending: true })),
+
+  // Rangement : pièces, armoires, étagères (la RLS ne renvoie que les lignes de mes librairies).
+  selectRooms: (libraryId) => run(() =>
+    client.from('rooms').select('id, name, sort_order').eq('library_id', libraryId).order('sort_order', { ascending: true })),
+  selectCabinets: (roomIds) => run(() =>
+    client.from('cabinets').select('id, room_id, name, sort_order').in('room_id', roomIds).order('sort_order', { ascending: true })),
+  selectShelves: (cabinetIds) => run(() =>
+    client.from('shelves').select('id, cabinet_id, name, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
+  selectCopyShelves: (shelfIds) => run(() =>
+    client.from('copies').select('shelf_id').in('shelf_id', shelfIds).range(0, 9999)),
+  // Écritures : renvoient la ligne (insert) ou la liste des lignes touchées (update, delete).
+  // Une liste vide = rien n'a été touché (ligne absente ou non visible par la RLS).
+  insertRow: (table, row) => run(() => client.from(table).insert(row).select('id').single()),
+  updateRow: (table, id, patch) => run(() => client.from(table).update(patch).eq('id', id).select('id')),
+  deleteRow: (table, id) => run(() => client.from(table).delete().eq('id', id).select('id')),
 };

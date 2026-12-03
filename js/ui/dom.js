@@ -12,6 +12,7 @@ export function showMessage(kind, text) {
   box.className = `msg ${kind}`;
   box.textContent = text;
   box.hidden = false;
+  box.scrollIntoView?.({ block: 'nearest' });
 }
 export const showError = (code) => showMessage('error', t(`err.${code}`) !== `err.${code}` ? t(`err.${code}`) : t('err.unknown'));
 export function clearMessage() {

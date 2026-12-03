@@ -3,6 +3,7 @@ import { repo } from './data/repo.js';
 import { app, esc } from './ui/dom.js';
 import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
 import { renderHome } from './ui/home.js';
+import { renderStructure } from './ui/structure.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
 let current = { name: 'login', data: {} };
@@ -10,6 +11,8 @@ let current = { name: 'login', data: {} };
 const ctx = {
   go(name, data = {}) { current = { name, data }; screens[name](ctx, data); },
   async onLoggedIn() { await showHome(); },
+  openHome(lib) { current = { name: 'home', data: lib }; renderHome(ctx, lib); },
+  openStructure(lib) { current = { name: 'structure', data: lib }; return renderStructure(ctx, lib); },
 };
 
 async function showHome() {
@@ -34,6 +37,7 @@ function rerender() {
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
   if (current.name === 'home') renderHome(ctx, current.data);
+  else if (current.name === 'structure') renderStructure(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
 }
 
