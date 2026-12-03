@@ -32,7 +32,8 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 - `neon_auth."user"` est la table des comptes, gérée par Neon Auth (lecture seule pour nous).
 - Supprimer une librairie supprime ses pièces, armoires, étagères, exemplaires, membres et invitations.
 - Supprimer un compte supprime ses liens `library_members` ; `created_by` et `added_by` passent à vide.
-- Supprimer une étagère ne supprime pas les livres : leurs exemplaires deviennent « non rangés ».
+- **Une pièce, une armoire ou une étagère non vide ne peut pas être supprimée** (pièce avec armoires, armoire avec étagères, étagère avec livres) : la base refuse (D-021, migration `20261203080000`). Il faut vider de bas en haut : livres, puis étagères, puis armoires, puis pièce. Seule la suppression de la librairie entière emporte tout son contenu.
+- Un livre peut rester sans étagère (`shelf_id` vide) : c'est un choix de rangement, pas une conséquence d'une suppression.
 - Une fiche `books` ne peut pas être supprimée tant qu'un exemplaire l'utilise.
 
 ## 3. Règles de contenu
@@ -40,10 +41,11 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 - **ISBN** : 13 chiffres (le front convertit les ISBN-10). Facultatif pour un livre saisi à la main sans code-barres. Unique.
 - **cover_url** : doit commencer par `https://`. Construite par le front avec l'identifiant de couverture Open Library : `https://covers.openlibrary.org/b/id/<cover_i>-M.jpg`. Jamais à partir de l'ISBN.
 - **source** : `openlibrary`, `googlebooks` ou `manual`.
-- **width_cm** : obligatoire, supérieur à 0.
+- **width_cm** : obligatoire, supérieur à 0 (la base accepte jusqu'à 10 000, 1 décimale). Le front impose de 1 à 500 cm, 80 par défaut.
 - **thickness_cm** : vide = le front estime (pages × 0,006 cm, ou 2,5 cm). Rempli = valeur saisie à la main, prioritaire.
 - **shelf_id** vide = livre non rangé (prêté, en attente).
-- **sort_order** : rempli automatiquement (dernier + 1) à la création, modifiable ensuite.
+- **sort_order** : rempli automatiquement (dernier + 1 dans le même parent) à la création, modifiable ensuite (pas d'écran de réordonnancement pour l'instant).
+- **name** (pièce, armoire, étagère) : 1 à 100 caractères après suppression des espaces.
 
 ## 4. Sécurité (RLS) en français simple
 
@@ -59,6 +61,7 @@ La RLS est activée sur les 8 tables. La Data API n'expose que le schéma `publi
 - **Membres** : je vois les membres de mes librairies. Le propriétaire peut changer un rôle ou retirer quelqu'un ; un membre peut partir. Personne ne peut s'ajouter soi-même : on entre uniquement par sa librairie personnelle ou par une invitation acceptée.
 - **Pièces, armoires, étagères, exemplaires** : tout membre d'une librairie (propriétaire ou non) peut lire, ajouter, modifier et supprimer ce qui s'y trouve. Rien n'est visible d'une autre librairie.
 - **Garde-fous** : un exemplaire ne peut être rangé que sur une étagère de sa librairie ; une armoire ou une étagère ne peut pas être déplacée vers une autre librairie ; une pièce ne change pas de librairie ; l'auteur d'un ajout (`added_by`) ne se modifie pas.
+- **Suppression d'un emplacement non vide** : refusée par trois triggers `BEFORE DELETE` (`rooms_refuse_delete`, `cabinets_refuse_delete`, `shelves_refuse_delete`, fonction `private.refuse_delete_not_empty()`, SECURITY DEFINER pour voir tout le contenu). Erreur SQLSTATE `23503`, message `not_empty: …`. Le refus ne joue que pour une suppression directe : quand le parent n'existe déjà plus (suppression de la librairie, cascade), la suppression passe. Les clés étrangères `ON DELETE CASCADE` / `SET NULL` ne changent pas.
 - **Catalogue `books`** : tout le monde connecté lit et ajoute. Personne ne modifie ni ne supprime.
 - **Invitations** : seul le propriétaire invite, voit, révoque ou supprime les invitations de sa librairie. La personne invitée voit les invitations en attente adressées à son e-mail, à condition que cet e-mail soit vérifié (`neon_auth."user"."emailVerified"`).
 
@@ -99,6 +102,8 @@ Le schéma n'utilise ni fonctions Neon, ni Realtime, ni stockage. Il dépend de 
 ## 8. Tests
 
 `db/tests/01_rls_two_users.sql` : deux utilisateurs, isolation complète, refus des écritures croisées, accès anonyme refusé, invitation, compte non vérifié. À rejouer après chaque nouvelle migration, avec le propriétaire de la base.
+
+`db/tests/02_refuse_delete_not_empty.sql` : refus de suppression d'une pièce, d'une armoire, d'une étagère non vides ; suppression acceptée des éléments vides ; la cascade de suppression d'une librairie reste possible. Même mode d'emploi que le test 01 (le script annule tout à la fin).
 
 **En local** (Postgres nu, Neon simulé par `00_stub_neon.sql`, qui crée aussi les 3 comptes) :
 

@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.2.0 — 3 décembre 2026 (étape 4 : structure de rangement)
+
+- Nouvelle page **Rangement** (bouton sur l'accueil) : pièces, armoires dans une pièce, étagères dans une armoire. Créer, renommer, supprimer ; étagères : largeur en cm modifiable (obligatoire, 1 à 500, défaut 80).
+- Affichage en arbre repliable avec le nombre d'éléments enfants ; écran vide « Créez votre première pièce ».
+- `sort_order` rempli automatiquement dans l'ordre de création ; pas de réordonnancement.
+- Suppression avec confirmation ; refusée avec un message clair si l'élément contient des armoires, des étagères ou des livres.
+- Base : migration `20261203080000_refuse_delete_not_empty.sql` (3 triggers, rien d'autre ne change), testée sur la branche Neon `test-migrations` puis appliquée sur `main`. Test `db/tests/02_refuse_delete_not_empty.sql`.
+- Accès aux données : `js/data/repo.js` (`loadStructure`, `createNode`, `updateNode`, `deleteNode`) et `neon-repo.js` ; interface dans `js/ui/structure.js`.
+- Textes FR/EN dans `locales/` ; erreurs visibles à l'écran : réseau, droits, nom vide, largeur invalide, élément non vide, session expirée.
+- Décisions D-021 et D-022.
+- Projet Claude : le dossier `claude/` n'a pas pu être supprimé (voir README § Projet Claude).
+
 ## 0.1.0 — 3 décembre 2026 (étape 3 bis)
 
 - Rangement : `index.html` et `README.md` à la racine, `CHANGELOG.md` dans `docs/`, dossier `claude/` supprimé.

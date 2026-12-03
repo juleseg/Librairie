@@ -100,6 +100,18 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Raison : changer de fournisseur revient à réécrire un fichier ; messages d'erreur homogènes.
 - Conséquence : si Neon change le texte d'un message d'erreur, un cas peut retomber sur `unknown` ; le détail reste dans la console (`[repo]`).
 
+## Décisions prises (3 décembre 2026, étape 4)
+
+### D-021 — Suppression d'un emplacement non vide refusée par la base (précise D-003 et D-012)
+- Décision : une pièce qui contient des armoires, une armoire qui contient des étagères, une étagère qui contient des livres ne peut pas être supprimée directement. Contrôle fait par trois triggers `BEFORE DELETE` (migration `20261203080000_refuse_delete_not_empty.sql`), en plus du contrôle à l'écran.
+- Raison : sans cela, supprimer une pièce emportait en silence ses armoires et ses étagères (cascade), et supprimer une étagère rendait ses livres « non rangés » sans prévenir. Un contrôle seulement à l'écran se contourne (écran périmé, autre appareil, appel direct à l'API).
+- Conséquence : on vide de bas en haut. La suppression d'une librairie entière reste possible (cascade) car le trigger ne bloque que si le parent existe encore. Les clés étrangères ne changent pas ; D-012 reste vrai (un livre peut n'avoir aucune étagère) mais ce n'est plus la conséquence d'une suppression d'étagère.
+
+### D-022 — Page Rangement : choix d'interface
+- Décision : arbre repliable Pièce > Armoire > Étagère ; une seule page pour les trois niveaux ; création, renommage et suppression sur place (pas de page par niveau) ; confirmation de suppression dans la page (pas de boîte `confirm()` du navigateur) ; largeur d'étagère de 1 à 500 cm (défaut 80, virgule acceptée, arrondie à 0,1) contrôlée dans le front.
+- Raison : mobile-first (D-007), une main, et textes toujours traduits (D-006). Pas de borne 1–500 dans la base : elle reste à 0–10 000 pour ne pas toucher au schéma existant ; le front est la seule règle d'usage.
+- Conséquence : `sort_order` n'est jamais envoyé par le front (D-009) ; il n'y a pas encore de réordonnancement. Le compteur de livres par étagère lit au plus 10 000 exemplaires par chargement : le contrôle de la base reste, lui, exact.
+
 ## Propositions à valider
 
 - P-02 — Scan avec `barcode-detector` (voir SCAN.md).

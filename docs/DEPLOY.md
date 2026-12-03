@@ -49,6 +49,34 @@ En cas d'écran d'erreur, renvoyer : le message affiché, une capture d'écran, 
 
 État de la base le 3 décembre 2026 (vérifié avant le premier test) : 8 tables dans `public`, fonctions `ensure_personal_library` et `accept_invitation` présentes, 0 compte, 0 librairie.
 
+## 3 bis. Tester le rangement (étape 4)
+
+Sur https://juleseg.github.io/Librairie/ (majuscule), connecté :
+
+1. Accueil > **Rangement** : l'écran vide dit « Créez votre première pièce ».
+2. Créer 2 pièces, puis dans chacune 1 armoire, puis 3 étagères dans la première armoire (largeur 80 par défaut).
+3. Renommer une pièce, une armoire, une étagère ; modifier une largeur (essayer 0, 501, « abc » : message d'erreur).
+4. Supprimer une pièce qui contient une armoire : refus avec message. Supprimer une étagère vide : bouton « Supprimer », confirmation « Oui, supprimer ».
+5. Mode avion, puis créer une pièce : message « Pas de connexion ».
+
+Contrôle SQL (console Neon, branche `main`, éditeur SQL) — tout doit être rattaché à ta librairie :
+
+```sql
+select u.email, l.name as librairie, r.name as piece, c.name as armoire, s.name as etagere, s.width_cm
+from public.libraries l
+join neon_auth."user" u on u.id = l.created_by
+left join public.rooms r on r.library_id = l.id
+left join public.cabinets c on c.room_id = r.id
+left join public.shelves s on s.cabinet_id = c.id
+order by r.sort_order, c.sort_order, s.sort_order;
+
+-- Aucune ligne orpheline (doit renvoyer 0 partout) :
+select (select count(*) from public.cabinets c where not exists (select 1 from public.rooms r where r.id = c.room_id)) as armoires_orphelines,
+       (select count(*) from public.shelves s where not exists (select 1 from public.cabinets c where c.id = s.cabinet_id)) as etageres_orphelines;
+```
+
+Isolation : se connecter avec un 2e compte (autre e-mail, code reçu) : le Rangement doit être vide, avec « Créez votre première pièce ».
+
 ## 4. Changer la configuration
 
 - URL de Neon Auth et de la Data API : `js/config.js` uniquement. Ce sont des URL publiques, sans secret.
