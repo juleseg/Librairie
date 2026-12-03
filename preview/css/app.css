@@ -39,3 +39,26 @@ form.inline{background:#f6f7fb;border-radius:12px;padding:12px}
 .confirm{background:var(--err-bg);border-radius:12px;padding:12px}
 .confirm p{color:var(--err);margin:0 0 10px}
 .preview-banner{background:#fff4d6;color:#6b4a00;font-size:.8rem;text-align:center;padding:4px 8px;border-bottom:1px solid #f0dca0}
+button.big{font-size:1.15rem;padding:22px 16px;border-radius:16px}
+.camera{margin:12px 0;display:flex;flex-direction:column;gap:10px}
+.camera video{width:100%;aspect-ratio:4/3;object-fit:cover;background:#111;border-radius:12px}
+.hint{font-size:.9rem;color:var(--muted);margin:0}
+.filebtn{display:block;text-align:center;font-weight:600;padding:16px;border:2px solid var(--accent);border-radius:12px;color:var(--accent);margin:12px 0 20px;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.filebtn:focus-within{outline:3px solid #9db5f5;outline-offset:1px}
+#isbn-form{margin-bottom:8px}
+.msg.warn{background:#fff4d6;color:#6b4a00}
+.book{display:flex;gap:14px;align-items:flex-start;margin:8px 0 18px}
+.cover{width:96px;height:144px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.2);background:#eee}
+.cover.fallback{display:flex;align-items:center;justify-content:center;padding:8px;color:#fff;font-weight:700;font-size:.85rem;text-align:center;overflow:hidden;overflow-wrap:anywhere}
+.btitle{font-weight:700;font-size:1.15rem;line-height:1.25;overflow-wrap:anywhere}
+.bauthor{color:var(--muted)}
+.bmeta{color:var(--muted);font-size:.9rem}
+#thickness{max-width:10em}
+.suggest{display:flex;flex-direction:column;gap:2px;background:var(--ok-bg);color:var(--fg);border-radius:12px;padding:12px 14px;margin:14px 0 4px}
+.suggest strong{font-size:1.1rem}
+.suggest.error{background:var(--err-bg);color:var(--err)}
+.shelves{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+button.shelf{display:flex;justify-content:space-between;gap:10px;text-align:left;color:var(--fg);border-color:var(--line);font-weight:600;padding:14px}
+button.shelf .meta{font-weight:400;color:var(--muted);font-size:.85rem;white-space:nowrap}
+button.shelf.tight .meta{color:var(--err)}

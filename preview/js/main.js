@@ -4,6 +4,7 @@ import { app, esc } from './ui/dom.js';
 import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
 import { renderHome } from './ui/home.js';
 import { renderStructure } from './ui/structure.js';
+import { renderScan } from './ui/scan.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
 let current = { name: 'login', data: {} };
@@ -13,6 +14,7 @@ const ctx = {
   async onLoggedIn() { await showHome(); },
   openHome(lib) { current = { name: 'home', data: lib }; renderHome(ctx, lib); },
   openStructure(lib) { current = { name: 'structure', data: lib }; return renderStructure(ctx, lib); },
+  openScan(lib) { current = { name: 'scan', data: lib }; return renderScan(ctx, lib); },
 };
 
 async function showHome() {
@@ -39,6 +41,7 @@ function rerender() {
   document.getElementById('brand').textContent = t('app.title');
   if (current.name === 'home') renderHome(ctx, current.data);
   else if (current.name === 'structure') renderStructure(ctx, current.data, { cached: true });
+  else if (current.name === 'scan') renderScan(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
 }
 
