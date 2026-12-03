@@ -109,4 +109,4 @@ Adoptées à l'étape 3 : P-01 (front sans build, modules ES), P-03 (une seule c
 
 ## Questions ouvertes
 
-- Q-06 — Mise en ligne et test réel de l'étape 3 : le dépôt `juleseg/librairie` est créé et le contenu poussé sur `main` (étape 3 bis). Reste à activer GitHub Pages (réglage non accessible depuis la session, `docs/DEPLOY.md` § 1), puis à faire le test réel (§ 3).
+- Q-06 — Mise en ligne et test réel de l'étape 3 : le dépôt `juleseg/librairie` est créé et le contenu poussé sur `main` (étape 3 bis). GitHub Pages est activé et la page de connexion vérifiée (URL avec majuscule : `/Librairie/`). Reste le test réel d'inscription par Jules (`docs/DEPLOY.md` § 3).

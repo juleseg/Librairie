@@ -2,14 +2,14 @@
 
 ## 1. Déployer (GitHub Pages)
 
-Le dépôt est public : `juleseg/librairie` (GitHub l'écrit aussi `Librairie`, l'URL Pages reste en minuscules). Aucun build : les fichiers du dépôt sont ceux qui sont servis.
+Le dépôt est public : `juleseg/librairie` (GitHub a renommé le dépôt `Librairie` : l'URL Pages contient la majuscule). Aucun build : les fichiers du dépôt sont ceux qui sont servis.
 
-État au 3 décembre 2026 : tout le contenu est poussé sur `main`. **Reste à activer Pages** (réglage du compte, à faire une fois) :
+État au 3 décembre 2026 : contenu poussé sur `main`, Pages activé et page vérifiée (écran de connexion, FR/EN, tous les fichiers en 200). Pour réactiver Pages si besoin :
 
 1. Ouvrir https://github.com/juleseg/librairie/settings/pages (connecté à GitHub).
 2. *Build and deployment* > Source : **Deploy from a branch**.
 3. Branch : **main**, dossier **/ (root)**, puis *Save*.
-4. Attendre 1 à 2 minutes. URL publique : **https://juleseg.github.io/librairie/**
+4. Attendre 1 à 2 minutes. URL publique : **https://juleseg.github.io/Librairie/** (majuscule obligatoire : la version en minuscules renvoie 404)
 
 Le fichier `.nojekyll` à la racine désactive Jekyll : GitHub sert les fichiers tels quels.
 

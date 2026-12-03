@@ -4,7 +4,7 @@
 
 - Rangement : `index.html` et `README.md` à la racine, `CHANGELOG.md` dans `docs/`, dossier `claude/` supprimé.
 - `vendor/neon.js` régénéré (il manquait dans la copie du projet) ; `.nojekyll` ajouté.
-- Dépôt `juleseg/librairie` : contenu poussé sur `main`. Activation de GitHub Pages restant à faire (`docs/DEPLOY.md` § 1).
+- Dépôt `juleseg/librairie` : contenu poussé sur `main`. GitHub Pages activé ; page publiée vérifiée sur https://juleseg.github.io/Librairie/ (majuscule).
 - Aucune nouvelle fonction.
 
 ## 0.1.0 — 3 décembre 2026 (étape 3)
