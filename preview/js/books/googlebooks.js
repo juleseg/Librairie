@@ -1,6 +1,7 @@
 // Google Books (secours). Fonctionne sans clé avec un quota limité ; une clé facultative se met dans config.js.
 import { getJson } from './http.js';
-import { GOOGLE_BOOKS_KEY } from '../config.js';
+// Import en espace de noms : une ancienne version de config.js encore en cache ne casse pas la page.
+import * as config from '../config.js';
 
 const positiveInt = (n) => (Number.isInteger(n) && n > 0 && n <= 20000 ? n : null);
 
@@ -12,7 +13,8 @@ function cover(links) {
 }
 
 export async function findGoogleBooks(isbn) {
-  const key = GOOGLE_BOOKS_KEY ? `&key=${encodeURIComponent(GOOGLE_BOOKS_KEY)}` : '';
+  const k = config.GOOGLE_BOOKS_KEY || '';
+  const key = k ? `&key=${encodeURIComponent(k)}` : '';
   const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1${key}`);
   const v = data?.items?.[0]?.volumeInfo;
   if (!v?.title) return null;
