@@ -1,6 +1,6 @@
 // Recherche d'un livre par ISBN : catalogue de la base (cache) → Open Library → Google Books.
 // Résultat : { book, from } où from = 'cache' | 'openlibrary' | 'googlebooks',
-// ou { book: null, apiError } si rien n'a été trouvé (apiError = 'network' | 'api_unavailable' | null).
+// ou { book: null, apiError } si rien n'a été trouvé (apiError = 'network' | 'api_unavailable' | 'api_partial' | null).
 import { repo } from '../data/repo.js';
 import { findOpenLibrary } from './openlibrary.js';
 import { findGoogleBooks } from './googlebooks.js';
@@ -19,7 +19,9 @@ export async function lookupBook(isbn) {
       errors.push(e.code || 'api_unavailable');
     }
   }
-  // Rien trouvé : on n'affiche une erreur que si les deux catalogues ont échoué.
-  const apiError = errors.length === 2 ? (errors.includes('network') ? 'network' : 'api_unavailable') : null;
+  // Rien trouvé. Deux échecs : catalogues injoignables. Un seul : le livre n'a pas pu être vérifié partout.
+  let apiError = null;
+  if (errors.length === 2) apiError = errors.includes('network') ? 'network' : 'api_unavailable';
+  else if (errors.length === 1) apiError = 'api_partial';
   return { book: null, apiError };
 }

@@ -134,5 +134,6 @@
   "err.api_unavailable_lookup": "The book catalogues aren't responding. Enter the details by hand; you can still add the book.",
   "err.title_empty": "The title is required.",
   "err.bad_pages": "The number of pages must be a whole number from 1 to 20,000.",
-  "err.bad_thickness": "Invalid thickness: a number from 0.1 to 100 cm."
+  "err.bad_thickness": "Invalid thickness: a number from 0.1 to 100 cm.",
+  "err.api_partial_lookup": "One of the two catalogues didn't respond, so the book couldn't be checked everywhere. Fill in the details by hand."
 }
