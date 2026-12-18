@@ -45,9 +45,9 @@ Réponse attendue :
 - Front : `js/data/neon-repo.js` et `js/config.js`.
 - Base : trois points, tous dans `db/migrations/` :
   1. `private.current_user_id()` (lit `auth.user_id()`) ;
-  2. la table des comptes (`neon_auth."user"`) dans les clés étrangères et dans `private.current_user_email()` (colonne `"emailVerified"`) ;
+  2. la table des comptes (`neon_auth."user"`) dans les clés étrangères, dans `private.current_user_email()` (colonne `"emailVerified"`) et, depuis l'étape 8, dans `private.display_name()`, `library_members_list()` et `create_invitation()` (colonnes `name`, `email`) ;
   3. les noms de rôles `anonymous` / `authenticated` dans les GRANT.
 
-Si la liste s'allonge, corriger avant de continuer.
+Si la liste s'allonge, corriger avant de continuer. Procédure complète : `MIGRATION-SERVEUR.md`.
 
 Vérifié le 2 décembre 2026 lors du passage de Supabase à Neon : seuls ces points ont changé, plus la création de la librairie personnelle (trigger remplacé par `ensure_personal_library()`, D-016). L'ancienne version est dans `docs/archive/supabase/`.

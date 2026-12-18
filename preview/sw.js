@@ -2,7 +2,9 @@
 // Stratégie « réseau d'abord » : une mise à jour poussée sur GitHub est vue tout de suite ;
 // le cache ne sert qu'en secours, hors ligne. Les appels à Neon et aux catalogues (autres domaines)
 // ne passent jamais par le cache.
-const CACHE = 'librairie-v2';
+const CACHE = 'librairie-v3';
+// Réseau trop lent (« lie-fi ») : au-delà de ce délai, on sert la copie en cache si elle existe (D-035).
+const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/i18n.js', 'js/config.js', 'js/pwa.js',
@@ -32,16 +34,28 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith(
-    fetch(req, { cache: 'no-cache' })
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true })
-        .then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))),
-  );
+  event.respondWith(networkFirst(req));
 });
+
+const fromCache = (req) => caches.match(req, { ignoreSearch: true })
+  .then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
+
+async function networkFirst(req) {
+  const network = fetch(req, { cache: 'no-cache' }).then((res) => {
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
+    }
+    return res;
+  });
+  network.catch(() => { /* géré ci-dessous */ });
+  // Course : le réseau gagne s'il répond à temps ; sinon la copie en cache, puis le réseau quand même.
+  const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS));
+  try {
+    const first = await Promise.race([network, timeout.then(() => fromCache(req))]);
+    if (first) return first;
+    return await network;
+  } catch {
+    return (await fromCache(req)) || Response.error();
+  }
+}

@@ -184,6 +184,17 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Raison : un seul écran à la fois, pas de mélange de livres de deux foyers.
 - Conséquence : `my_libraries()` remplace la lecture de la seule librairie personnelle ; logique dans `js/domain/sharing.js` (3 tests), écrans `js/ui/share.js` et `js/ui/invite.js`.
 
+## Décisions prises (18 décembre 2026, étape 9)
+
+### D-035 — Service worker : 4 secondes de patience, puis la copie en cache
+- Décision : chaque fichier de l'appli est toujours demandé au réseau d'abord (D-031), mais si le réseau ne répond pas en 4 secondes et qu'une copie existe en cache, c'est elle qui s'affiche. Cache `librairie-v3`.
+- Raison : revue globale (`AUDIT.md`) : avec un réseau très lent, l'appli installée restait sur un écran blanc.
+- Conséquence : une mise à jour publiée peut apparaître au chargement suivant (et non immédiatement) quand le réseau est très lent.
+
+### D-036 — Revue globale et suite du projet
+- Décision : rapport `AUDIT.md` (aucun point critique, deux importants corrigés, deux risques acceptés), procédure `MIGRATION-SERVEUR.md` (Postgres + PostgREST + Better Auth derrière un tunnel Cloudflare), feuille de route `ROADMAP.md`. Le plan de départ (étapes 0 à 8 du document « Prompts par étape », devenues 0 à 9 avec l'étape des étagères) est terminé.
+- Conséquence : les prochaines étapes se choisissent dans `ROADMAP.md`.
+
 ## Propositions à valider
 
 Aucune en attente.

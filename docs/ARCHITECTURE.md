@@ -93,6 +93,9 @@ librairie-virtuelle/
 │  ├─ DATABASE.md
 │  ├─ DECISIONS.md
 │  ├─ MIGRATION.md
+│  ├─ MIGRATION-SERVEUR.md  passage pas à pas sur le serveur dédié
+│  ├─ AUDIT.md          revue globale (étape 9)
+│  ├─ ROADMAP.md        prochaines fonctions
 │  ├─ BACKUP.md
 │  ├─ SCAN.md
 │  └─ archive/supabase/  anciennes migrations et tests (Supabase)

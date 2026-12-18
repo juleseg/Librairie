@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.6.1 — 18 décembre 2026 (étape 9 : revue globale)
+
+- Revue de sécurité, robustesse, accessibilité et performance : `docs/AUDIT.md`. Aucun point critique. Base `main` vérifiée : RLS sur les 8 tables, aucun droit pour les visiteurs non connectés, 12 fonctions réservées aux comptes connectés, toutes avec `search_path` vide.
+- Correction : le service worker sert la copie en cache si le réseau ne répond pas en 4 secondes (D-035) ; essai hors ligne dans Chrome : l'appli s'ouvre depuis le cache (37 fichiers).
+- Nouveaux documents : `MIGRATION-SERVEUR.md` (passage pas à pas sur le serveur dédié), `ROADMAP.md` (12 fonctions classées), `MIGRATION.md` mis à jour (points propres à Neon depuis l'étape 8).
+- Aucune migration de base.
+
 ## 0.6.0 — 18 décembre 2026 (étape 8 : partage entre comptes)
 
 - Accueil : bouton **Partager la librairie** (propriétaire) ou **Membres de la librairie** (membre) ; sélecteur **Librairie affichée** dès qu'on fait partie de plusieurs librairies ; invitations reçues affichées avec « Voir l'invitation » (D-034).

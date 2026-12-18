@@ -31,6 +31,13 @@ Neon Auth accepte `localhost`, mais le CORS de la Data API non : en local, la co
 
 Déploiement et tests : `docs/DEPLOY.md`. Décisions : `docs/DECISIONS.md`.
 
+## Reprendre le projet
+
+1. Lire `docs/ARCHITECTURE.md` (composants, arborescence), `docs/DATABASE.md` (tables, sécurité, fonctions, tests) et `docs/DECISIONS.md` (pourquoi chaque choix).
+2. Méthode : modifier `preview/`, publier sur https://juleseg.github.io/Librairie/preview/, tester sur téléphone, puis recopier à la racine (`docs/DEPLOY.md` § 0). Migrations : branche Neon `test-migrations` d'abord, puis `main`.
+3. Tests : `node --test preview/tests/*.test.mjs` (logique) et `db/tests/` (base, mode d'emploi dans `DATABASE.md` § 8).
+4. État et suite : `docs/AUDIT.md` (revue du 18 décembre 2026), `docs/ROADMAP.md`, `docs/BACKUP.md`, `docs/MIGRATION-SERVEUR.md`.
+
 ## Projet Claude
 
 Le projet Claude « Librairie Virtuelle » ne sait pas ranger un fichier à sa racine : un nom sans dossier (`README.md`, `index.html`) y est automatiquement placé dans `claude/`. Les deux copies du projet restent donc sous `claude/README.md` et `claude/index.html` ; elles sont identiques aux fichiers du dépôt. Tous les autres fichiers gardent leur chemin du dépôt. `vendor/neon.js` et `.nojekyll` ne sont que dans le dépôt.
