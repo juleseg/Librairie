@@ -2,7 +2,7 @@
 
 Appli web pour ranger ses livres (pièce > armoire > étagère). Front statique sans build, hébergé sur GitHub Pages ; comptes, données et sécurité sur Neon (Auth + Data API + Postgres).
 
-**Version actuelle (v0.5.0)** : scanner un livre (caméra, photo ou ISBN) et se faire proposer une étagère ; page « Mes livres » (liste, recherche, filtre par emplacement, fiche, déplacer, retirer) ; rangement pièces > armoires > étagères numérotées ; comptes, FR/EN. L'appli s'installe sur le téléphone depuis Chrome (bouton sur l'accueil).
+**Version actuelle (v0.6.0)** : scanner un livre (caméra, photo ou ISBN) et se faire proposer une étagère ; page « Mes livres » (liste, recherche, filtre par emplacement, fiche, déplacer, retirer) ; rangement pièces > armoires > étagères numérotées ; comptes, FR/EN ; partage d'une librairie avec d'autres comptes (invitation par lien, membres, librairie active). L'appli s'installe sur le téléphone depuis Chrome (bouton sur l'accueil).
 
 ## Démarrer en local
 
@@ -20,7 +20,7 @@ Neon Auth accepte `localhost`, mais le CORS de la Data API non : en local, la co
 | `js/main.js` | démarrage et navigation |
 | `js/config.js` | URL publiques de Neon Auth et de la Data API |
 | `js/data/` | accès aux données : `repo.js` (porte d'entrée), `neon-repo.js` (seul fichier qui connaît Neon) |
-| `js/ui/` | un fichier par groupe d'écrans (`auth.js`, `home.js`, `structure.js`, `scan.js`, `books.js`) |
+| `js/ui/` | un fichier par groupe d'écrans (`auth.js`, `home.js`, `structure.js`, `scan.js`, `books.js`, `share.js`, `invite.js`) |
 | `js/domain/` | logique pure testée : épaisseur, place libre, étagères, Mes livres |
 | `manifest.webmanifest`, `sw.js`, `icons/` | appli installable (PWA) |
 | `preview/` | version de test (même code + `tests/`) : https://juleseg.github.io/Librairie/preview/ |

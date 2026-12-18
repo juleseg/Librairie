@@ -167,6 +167,23 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Raison : appli « téléchargeable » sans magasin d'applications ni build ; GitHub Pages sert en HTTPS, condition nécessaire.
 - Conséquence : la racine et `preview/` ont chacune leur service worker (portées `/Librairie/` et `/Librairie/preview/`), donc deux applis installables distinctes. Hors ligne, l'écran s'ouvre mais les données ne se chargent pas (message « Pas de connexion »). Ajouter un nouveau fichier JS : l'ajouter aussi à la liste `SHELL` de `sw.js` et changer `CACHE` (`librairie-v2`…).
 
+## Décisions prises (18 décembre 2026, étape 8)
+
+### D-032 — Inviter par un lien à partager, lié à une adresse e-mail (précise Q-03)
+- Décision : le propriétaire saisit l'adresse e-mail de la personne ; l'appli crée un lien `…/Librairie/?invite=<jeton>` qu'il envoie lui-même (bouton « Envoyer le lien » du téléphone, ou « Copier le lien »). La personne ouvre le lien, se connecte ou crée son compte **avec cette adresse** (confirmée par le code à 6 chiffres), puis voit « X t'invite à rejoindre … » : Rejoindre ou Refuser. Le jeton est gardé dans le téléphone pendant la connexion ou l'inscription. Lien à usage unique, valable 14 jours, annulable par le propriétaire. Les invitations reçues s'affichent aussi sur l'accueil, même sans le lien.
+- Raison : ni la base ni Neon Auth n'envoient d'e-mail personnalisé (aucun serveur à nous) ; un lien que l'on envoie soi-même par message suffit. Lier l'invitation à l'adresse empêche qu'un lien transféré fasse entrer quelqu'un d'autre.
+- Conséquence : un lien ouvert avec un autre compte affiche « cette invitation est prévue pour … » et propose de se déconnecter. L'écran de connexion rappelle qu'un lien est en attente.
+
+### D-033 — Droits : propriétaire et membres
+- Décision : le propriétaire renomme la librairie, invite, annule une invitation, retire un membre ; il ne peut pas quitter sa librairie ni perdre son rôle (trigger). Un membre voit les membres, scanne, range, déplace, retire des livres et modifie le rangement (comme le propriétaire), et peut quitter la librairie. Il ne peut ni inviter, ni renommer, ni supprimer la librairie, ni retirer quelqu'un. Les rôles ne se modifient plus. Ce qu'un membre a rangé reste dans la librairie après son départ.
+- Raison : demande initiale (« un membre peut ranger et déplacer, mais pas supprimer la librairie ni inviter ») ; une librairie sans propriétaire ne pourrait plus être gérée.
+- Conséquence : migration `20261218100000_sharing.sql` (fonctions de la base, DATABASE.md § 4 bis), test `db/tests/04_sharing.sql` à 3 comptes.
+
+### D-034 — Plusieurs librairies : librairie active choisie sur l'accueil
+- Décision : chaque compte garde sa librairie personnelle et peut être membre d'autres librairies. L'accueil affiche la librairie active, avec un sélecteur « Librairie affichée » dès qu'il y en a plusieurs (« Chez Léa (partagée par Léa) »). Scanner, Mes livres, Rangement et Partager portent sur la librairie active. Le choix est mémorisé sur le téléphone ; par défaut, la librairie personnelle.
+- Raison : un seul écran à la fois, pas de mélange de livres de deux foyers.
+- Conséquence : `my_libraries()` remplace la lecture de la seule librairie personnelle ; logique dans `js/domain/sharing.js` (3 tests), écrans `js/ui/share.js` et `js/ui/invite.js`.
+
 ## Propositions à valider
 
 Aucune en attente.

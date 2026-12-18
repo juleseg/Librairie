@@ -52,6 +52,10 @@ export const neon = {
       .order('created_at', { ascending: true }).range(0, 9999)),
   selectBooks: (bookIds) => run(() =>
     client.from('books').select('id, isbn, title, authors, cover_url, pages, source').in('id', bookIds).range(0, 9999)),
+  // Partage (étape 8) : invitations en attente d'une librairie (propriétaire seulement, par la RLS).
+  selectPendingInvitations: (libraryId) => run(() =>
+    client.from('invitations').select('id, email, token, created_at').eq('library_id', libraryId)
+      .eq('status', 'pending').order('created_at', { ascending: true })),
   // Écritures : renvoient la ligne (insert) ou la liste des lignes touchées (update, delete).
   // Une liste vide = rien n'a été touché (ligne absente ou non visible par la RLS).
   insertRow: (table, row) => run(() => client.from(table).insert(row).select('id').single()),

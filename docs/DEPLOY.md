@@ -163,6 +163,26 @@ Sur https://juleseg.github.io/Librairie/, connecté, avec quelques livres scann�
 
 Le bouton n'apparaît pas si l'appli est déjà installée, ou au tout premier chargement le temps que Chrome valide le service worker : recharger la page une fois.
 
+## 3 sexies. Tester le partage (étape 8)
+
+Il faut deux comptes avec deux adresses e-mail (par exemple le tien et celui de Jieun).
+
+1. Compte 1 : Accueil > **Partager la librairie**. Toi en « Propriétaire ». Saisir l'adresse du compte 2 > **Créer le lien d'invitation** > **Envoyer le lien** (ou Copier).
+2. Sur l'autre téléphone (ou une fenêtre privée), ouvrir le lien. Se connecter (ou créer le compte) avec l'adresse invitée : écran « … t'invite à rejoindre … » > **Rejoindre la librairie**. L'accueil affiche la librairie partagée, « partagée par … », et le sélecteur **Librairie affichée**.
+3. Compte 2 : scanner un livre, il arrive dans la librairie partagée ; il apparaît dans Mes livres du compte 1. Basculer sur sa propre librairie avec le sélecteur : elle est intacte.
+4. Compte 2 : **Membres de la librairie** : pas de formulaire d'invitation ; **Quitter cette librairie** > Oui : retour sur sa librairie, le sélecteur disparaît. Le livre scanné reste chez le compte 1.
+5. Compte 1 : réinviter, puis **Annuler** l'invitation : le lien affiche « invitation annulée ». Réinviter, le compte 2 rejoint, puis **Retirer ce membre**.
+6. Ouvrir un lien avec le mauvais compte : « prévue pour … » et **Me déconnecter**. Inviter sa propre adresse ou celle d'un membre : « fait déjà partie de la librairie ».
+7. Compte 2 connecté, sans ouvrir le lien : l'invitation apparaît sur l'accueil (« Voir l'invitation »).
+
+Contrôle SQL (console Neon, `main`) :
+
+```sql
+select l.name, u.email, m.role from public.library_members m
+join public.libraries l on l.id = m.library_id join neon_auth."user" u on u.id = m.user_id order by l.name, m.role desc;
+select email, status, created_at from public.invitations order by created_at desc;
+```
+
 ## 4. Changer la configuration
 
 - URL de Neon Auth et de la Data API : `js/config.js` uniquement. Ce sont des URL publiques, sans secret.

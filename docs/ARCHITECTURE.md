@@ -77,8 +77,9 @@ librairie-virtuelle/
 │  │  ├─ thickness.js      épaisseur estimée
 │  │  ├─ placement.js      premier emplacement libre
 │  │  ├─ shelves.js        nombre d'étagères (1 à 30), retrait des dernières étagères vides
-│  │  └─ books.js          Mes livres : lignes, recherche, filtre, pages de 50
-│  └─ ui/scan.js        page Scanner et confirmation ; ui/books.js : Mes livres ; ui/cover.js : couverture
+│  │  ├─ books.js          Mes livres : lignes, recherche, filtre, pages de 50
+│  │  └─ sharing.js        lien d'invitation, librairie active
+│  └─ ui/scan.js        page Scanner et confirmation ; ui/books.js : Mes livres ; ui/cover.js : couverture ; ui/share.js : Partager ; ui/invite.js : invitation reçue
 ├─ locales/
 │  ├─ fr.json
 │  └─ en.json

@@ -70,7 +70,7 @@ La RLS est activée sur les 8 tables. La Data API n'expose que le schéma `publi
 **Personne connectée** (rôle `authenticated`) :
 
 - **Librairies** : je vois celles dont je suis membre. Je peux en créer. Seul le propriétaire peut renommer ou supprimer.
-- **Membres** : je vois les membres de mes librairies. Le propriétaire peut changer un rôle ou retirer quelqu'un ; un membre peut partir. Personne ne peut s'ajouter soi-même : on entre uniquement par sa librairie personnelle ou par une invitation acceptée.
+- **Membres** : je vois les membres de mes librairies. Le propriétaire peut retirer quelqu'un ; un membre peut partir. Depuis l'étape 8, les rôles ne se modifient plus et une librairie garde toujours son propriétaire (il ne peut ni partir ni être retiré). Personne ne peut s'ajouter soi-même : on entre uniquement par sa librairie personnelle ou par une invitation acceptée.
 - **Pièces, armoires, étagères, exemplaires** : tout membre d'une librairie (propriétaire ou non) peut lire, ajouter, modifier et supprimer ce qui s'y trouve. Rien n'est visible d'une autre librairie.
 - **Garde-fous** : un exemplaire ne peut être rangé que sur une étagère de sa librairie ; une armoire ou une étagère ne peut pas être déplacée vers une autre librairie ; une pièce ne change pas de librairie ; l'auteur d'un ajout (`added_by`) ne se modifie pas.
 - **Suppression d'un emplacement non vide** : refusée par trois triggers `BEFORE DELETE` (`rooms_refuse_delete`, `cabinets_refuse_delete`, `shelves_refuse_delete`, fonction `private.refuse_delete_not_empty()`, SECURITY DEFINER pour voir tout le contenu). Erreur SQLSTATE `23503`, message `not_empty: …`. Le refus ne joue que pour une suppression directe : quand le parent n'existe déjà plus (suppression de la librairie, cascade), la suppression passe. Les clés étrangères `ON DELETE CASCADE` / `SET NULL` ne changent pas.
@@ -80,6 +80,24 @@ La RLS est activée sur les 8 tables. La Data API n'expose que le schéma `publi
 **Accepter une invitation** : le front appelle `accept_invitation(token)`. La fonction vérifie que l'invitation est en attente, a moins de 14 jours et vise l'e-mail vérifié de la personne connectée. Elle ajoute alors la personne comme `member` et passe l'invitation à `accepted`. Un jeton ne sert qu'une fois.
 
 **Droits (GRANT)** : écrits explicitement dans chaque migration. `anonymous` n'a rien. `authenticated` n'a que les colonnes utiles (par exemple, on ne peut pas modifier `library_id` d'une pièce ni `added_by` d'un exemplaire). Pas de `service_role` sur Neon : le propriétaire de la base (`neondb_owner`) contourne la RLS et sert à l'administration.
+
+## 4 bis. Partage entre comptes (étape 8, migration `20261218100000`)
+
+Fonctions appelées par l'appli (`POST <Data API>/rpc/<nom>`), toutes en SECURITY DEFINER, avec leur propre contrôle d'accès. Leurs erreurs commencent par un code stable que l'appli traduit (`forbidden:`, `bad_email:`, `already_member:`, `invitation_invalid:`, `invitation_wrong_email:`, `email_not_verified:`, `owner_cannot_leave:`, `not_found:`).
+
+| Fonction | Qui | Ce qu'elle fait |
+|---|---|---|
+| `my_libraries()` | tout compte | mes librairies : id, nom, mon rôle, personnelle ou non, nom du propriétaire, nombre de membres (la personnelle d'abord) |
+| `library_members_list(librairie)` | membres | nom, e-mail, rôle, « c'est moi » de chaque membre |
+| `create_invitation(librairie, e-mail)` | propriétaire | renvoie le jeton du lien ; réutilise une invitation valide pour la même adresse, remplace une expirée ; refuse une adresse déjà membre |
+| `invitation_info(jeton)` | tout compte connecté | nom de la librairie et du propriétaire, adresse invitée, état (`pending`, `accepted`, `revoked`, `declined`, `expired`, `member`), adresse qui correspond ou non |
+| `my_invitations()` | tout compte | invitations valides adressées à mon e-mail confirmé (affichées sur l'accueil) |
+| `accept_invitation(jeton)` | invité | rejoint la librairie comme membre (jeton à usage unique, 14 jours, e-mail confirmé identique) |
+| `decline_invitation(jeton)` | invité | invitation `declined` |
+| `leave_library(librairie)` | membre | quitte la librairie (refusé au propriétaire) |
+| `remove_member(librairie, compte)` | propriétaire | retire un membre |
+
+Autres changements : trigger `library_members_keep_owner` (une librairie garde son propriétaire, sauf suppression de la librairie entière) ; `update` sur `library_members` retiré à `authenticated` ; statut d'invitation `declined` ajouté. Ce que range un membre reste dans la librairie après son départ. Annuler une invitation = la passer à `revoked` (droit existant du propriétaire).
 
 ## 5. Librairie personnelle
 
@@ -116,6 +134,8 @@ Le schéma n'utilise ni fonctions Neon, ni Realtime, ni stockage. Il dépend de 
 `db/tests/01_rls_two_users.sql` : deux utilisateurs, isolation complète, refus des écritures croisées, accès anonyme refusé, invitation, compte non vérifié. À rejouer après chaque nouvelle migration, avec le propriétaire de la base.
 
 `db/tests/02_refuse_delete_not_empty.sql` : refus de suppression d'une pièce, d'une armoire, d'une étagère non vides ; suppression acceptée des éléments vides ; la cascade de suppression d'une librairie reste possible. Même mode d'emploi que le test 01 (le script annule tout à la fin).
+
+`db/tests/04_sharing.sql` : trois comptes (A propriétaire, B invité, C étranger non confirmé) : invitation (adresse nettoyée, réutilisée, invalide, déjà membre), le propriétaire ne part pas, C ne voit rien et ne peut pas accepter, B voit l'invitation, l'accepte (usage unique), voit les membres, range mais n'invite pas, ne renomme pas, ne retire personne, ne change pas de rôle ; B part (ce qu'il a rangé reste) ; refus, nouvelle invitation, retrait par le propriétaire, invitation expirée remplacée, suppression d'une librairie entière. Il compare aux librairies existantes des comptes (rejouable sur la branche). Il exige que B ait une adresse confirmée : sur la branche `test-migrations`, `b@test.invalid` a été marqué confirmé le 18 décembre 2026 (`update neon_auth."user" set "emailVerified" = true`, branche de test uniquement).
 
 `db/tests/03_shelves_numbering.sql` : création d'une armoire de 4 étagères (numéros 1 à 4, noms, largeur commune), valeurs par défaut (5 étagères, 80 cm), bornes refusées (0, 31, largeur 0 ou 501, nom vide), ajout de 2 étagères, retrait d'une étagère vide, retrait refusé avec le numéro des étagères qui contiennent des livres, suppression directe refusée pour une étagère qui n'est pas la dernière ou qui contient un livre, numéro et nom imposés par la base, maximum de 30, suppression d'une armoire (refusée avec livres, acceptée sans), autre compte refusé. Le test lance `perform auth.user_id()` en premier pour charger l'extension JWT de la session. Les tests 01 et 02 ont été adaptés à la numérotation (numéro non modifiable, armoire avec livre).
 

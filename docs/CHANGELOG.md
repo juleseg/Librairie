@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.6.0 — 18 décembre 2026 (étape 8 : partage entre comptes)
+
+- Accueil : bouton **Partager la librairie** (propriétaire) ou **Membres de la librairie** (membre) ; sélecteur **Librairie affichée** dès qu'on fait partie de plusieurs librairies ; invitations reçues affichées avec « Voir l'invitation » (D-034).
+- **Partager** : liste des membres (nom, e-mail, Propriétaire / Membre) ; renommer la librairie ; inviter par adresse e-mail → lien à envoyer (bouton de partage du téléphone) ou à copier ; invitations en attente avec « Copier le lien » et « Annuler » ; retirer un membre avec confirmation. Pour un membre : « Quitter cette librairie » (D-032, D-033).
+- **Lien d'invitation** : gardé pendant la connexion ou la création de compte, puis écran « X t'invite à rejoindre … » avec Rejoindre / Refuser. Messages clairs : autre adresse, déjà membre, lien utilisé, annulé, refusé, expiré, inexistant.
+- Base : migration `20261218100000_sharing.sql` (9 fonctions, trigger « toujours un propriétaire », rôles non modifiables, statut `declined`). Testée en local et sur la branche Neon `test-migrations` (test `db/tests/04_sharing.sql`, 3 comptes ; tests 01 à 03 toujours verts en local), puis appliquée sur `main` ; corps des fonctions vérifiés identiques (empreintes) entre local, branche de test et `main`.
+- Données : `repo.js` gagne `loadLibraries`, `renameLibrary`, `listMembers`, `listInvitations`, `createInvitation`, `revokeInvitation`, `invitationInfo`, `myInvitations`, `acceptInvitation`, `declineInvitation`, `leaveLibrary`, `removeMember` ; `loadPersonalLibrary` disparaît.
+- Textes FR/EN, 25 tests Node, essai complet dans Chrome avec des données simulées (lien ouvert, rejoindre, changer de librairie, inviter, adresse déjà membre, copier, retirer, renommer, quitter, anglais). Service worker : cache `librairie-v2`.
+- Publication : `preview/` puis racine le même jour.
+
 ## 0.5.0 — 18 décembre 2026 (étape 7 : Mes livres + appli installable)
 
 - Accueil : nouveau bouton **Mes livres**.
