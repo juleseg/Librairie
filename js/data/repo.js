@@ -1,11 +1,20 @@
 // Seule porte d'accès aux données pour le reste de l'appli.
 import { neon } from './neon-repo.js';
+import { SHELF_COUNT, parseShelfCount } from '../domain/shelves.js';
 
 // Traduit n'importe quelle erreur en un code stable que l'interface sait afficher.
 export function toCode(e) {
   const text = `${e?.code ?? ''} ${e?.message ?? ''} ${e?.status ?? ''}`.toLowerCase();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
+  // Étagères (étape 6) : la base répond avec des messages à préfixe stable (migration 20261203150000).
+  if (/not_empty:\s*shelves=/.test(text)) return 'shelves_not_empty';
+  if (/not_last/.test(text)) return 'not_last';
+  if (/max_shelves/.test(text)) return 'max_shelves';
+  if (/bad_shelf_count/.test(text)) return 'bad_shelf_count';
+  if (/bad_width/.test(text)) return 'bad_width';
+  if (/bad_name/.test(text)) return 'name_empty';
+  if (/not_found|p0002/.test(text)) return 'not_found';
   if (/not_empty/.test(text)) return 'not_empty';
   if (/42501|permission denied|row-level security|violates row-level/.test(text)) return 'forbidden';
   if (/23514|check constraint/.test(text)) return 'bad_input';
@@ -28,17 +37,21 @@ async function wrap(fn) {
     console.error('[repo]', e);
     const err = new Error(e?.message || 'error');
     err.code = e?.__code || toCode(e);
+    // « not_empty: shelves=5,6 » → numéros des étagères qui contiennent des livres.
+    const shelves = e?.shelves ?? (/shelves=([0-9,]+)/.exec(String(e?.message ?? ''))?.[1] || '').split(',').filter(Boolean).map(Number);
+    if (shelves.length) err.shelves = shelves;
     throw err;
   }
 }
 
-// Rangement : un seul jeu de fonctions pour les trois niveaux.
+// Rangement : pièces et armoires se créent, se renomment et se suppriment ; les étagères n'existent que
+// par le nombre choisi pour leur armoire (numérotées par la base, jamais créées ni supprimées une à une).
 const KINDS = {
-  room: { table: 'rooms', parent: 'library_id' },
-  cabinet: { table: 'cabinets', parent: 'room_id' },
-  shelf: { table: 'shelves', parent: 'cabinet_id' },
+  room: { table: 'rooms' },
+  cabinet: { table: 'cabinets' },
 };
 export const SHELF_WIDTH = { min: 1, max: 500, default: 80 };
+export { SHELF_COUNT };
 
 const bad = (code) => Object.assign(new Error(code), { __code: code });
 
@@ -103,9 +116,10 @@ export const repo = {
         rooms: rooms.map((r) => ({
           id: r.id, name: r.name,
           cabinets: cabinets.filter((c) => c.room_id === r.id).map((c) => ({
-            id: c.id, name: c.name,
+            id: c.id, name: c.name, shelfWidth: Number(c.shelf_width_cm),
             shelves: shelves.filter((s) => s.cabinet_id === c.id).map((s) => ({
-              id: s.id, name: s.name, width: Number(s.width_cm),
+              // number = sort_order (1, 2, 3…) : le nom affiché est calculé par l'interface, jamais lu en base.
+              id: s.id, number: s.sort_order, width: Number(s.width_cm),
               books: (onShelf.get(s.id) || []).length, copies: onShelf.get(s.id) || [],
             })),
           })),
@@ -113,20 +127,36 @@ export const repo = {
       };
     });
   },
-  // kind : 'room' | 'cabinet' | 'shelf'. sort_order est rempli par la base (ordre de création).
-  createNode: (kind, parentId, { name, width } = {}) => wrap(async () => {
-    const k = KINDS[kind];
-    const row = { [k.parent]: parentId, name: cleanName(name) };
-    if (kind === 'shelf') row.width_cm = cleanWidth(width);
-    const res = await neon.insertRow(k.table, row);
+  // sort_order des pièces et des armoires est rempli par la base (ordre de création).
+  createRoom: (libraryId, { name } = {}) => wrap(async () => {
+    const res = await neon.insertRow(KINDS.room.table, { library_id: libraryId, name: cleanName(name) });
     return res.id;
   }),
-  updateNode: (kind, id, { name, width } = {}) => wrap(async () => {
-    const patch = { name: cleanName(name) };
-    if (kind === 'shelf') patch.width_cm = cleanWidth(width);
-    touched(await neon.updateRow(KINDS[kind].table, id, patch));
+  // Crée l'armoire ET ses étagères en une seule opération côté base (fonction create_cabinet) :
+  // « Étagère 1 » à « Étagère N », toutes à la largeur commune.
+  createCabinet: (roomId, { name, shelfCount, width } = {}) => wrap(async () => {
+    const n = parseShelfCount(shelfCount);
+    if (n == null) throw bad('bad_shelf_count');
+    return neon.rpc('create_cabinet', { p_room_id: roomId, p_name: cleanName(name), p_shelf_count: n, p_width_cm: cleanWidth(width) });
+  }),
+  // Renommer une pièce ou une armoire (une étagère n'a pas de nom propre).
+  updateNode: (kind, id, { name } = {}) => wrap(async () => {
+    if (!KINDS[kind]) throw bad('unknown');
+    touched(await neon.updateRow(KINDS[kind].table, id, { name: cleanName(name) }));
+  }),
+  // Seule modification possible d'une étagère : sa largeur.
+  updateShelfWidth: (id, width) => wrap(async () => {
+    touched(await neon.updateRow('shelves', id, { width_cm: cleanWidth(width) }));
+  }),
+  // Change le nombre d'étagères : ajout à la suite (largeur commune de l'armoire) ou retrait des dernières,
+  // seulement si elles sont vides. Sinon l'erreur 'shelves_not_empty' porte la liste des numéros (err.shelves).
+  setShelfCount: (cabinetId, count) => wrap(async () => {
+    const n = parseShelfCount(count);
+    if (n == null) throw bad('bad_shelf_count');
+    await neon.rpc('set_shelf_count', { p_cabinet_id: cabinetId, p_count: n });
   }),
   deleteNode: (kind, id) => wrap(async () => {
+    if (!KINDS[kind]) throw bad('unknown');
     touched(await neon.deleteRow(KINDS[kind].table, id));
   }),
 

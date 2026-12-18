@@ -125,6 +125,29 @@ order by c.created_at desc limit 20;
 
 `thickness_cm` n'est rempli que si l'épaisseur a été modifiée à la main (D-008) ; `etagere` vide = rangé plus tard.
 
+## 3 quater. Tester les étagères (étape 6, sur `preview/`)
+
+Sur https://juleseg.github.io/Librairie/preview/, connecté, avec au moins une pièce :
+
+1. Accueil > **Rangement** > ouvrir la pièce > **+ Ajouter une armoire** : les champs « Nombre d'étagères » (5) et « Largeur de chaque étagère » (80) sont préremplis. Saisir un nom, 4 étagères, largeur 70, **Créer**. L'armoire affiche « 4 étagères » ; en la dépliant : Étagère 1 à Étagère 4, toutes à 70 cm. Il n'y a ni bouton « Ajouter une étagère » ni « Renommer » sur une étagère.
+2. Dans l'armoire, champ « Nombre d'étagères » : saisir 6, **Appliquer** → « l'armoire a maintenant 6 étagères », Étagère 5 et 6 à 70 cm.
+3. Saisir 5 → la dernière (vide) disparaît.
+4. Ranger un livre sur l'Étagère 5 (Scanner un livre > ISBN > Choisir une autre étagère), puis revenir et saisir 3 : refus « Impossible de retirer des étagères : Étagère 5 contient des livres… », rien n'est retiré.
+5. Modifier la largeur d'une étagère (Modifier) : essayer 0, 501, « abc » (message d'erreur).
+6. Supprimer l'armoire : refusée tant qu'elle contient un livre.
+7. Passer la langue en **EN** (sélecteur en haut) : Shelf 1, Shelf 2…, et « Shelf 5 has books on it » dans le message de refus. L'écran de confirmation du scan affiche « Living room > Cabinet > Shelf 2 ».
+8. Armoire créée avant l'étape 6 et sans étagère (ex. « Bibliothèque 1 ») : saisir un nombre d'étagères pour lui en donner.
+
+Si la création d'armoire ou le changement de nombre échoue avec une erreur du type « function not found » (PGRST202) : la Data API n'a pas encore rechargé son schéma ; console Neon > Data API > rafraîchir le schéma, puis réessayer.
+
+Contrôle SQL (console Neon, branche `main`) — la numérotation doit être continue (aucune ligne ne doit sortir) :
+
+```sql
+select cabinet_id, count(*) as nb, max(sort_order) as dernier
+from public.shelves group by cabinet_id
+having count(*) <> max(sort_order) or min(sort_order) <> 1;
+```
+
 ## 4. Changer la configuration
 
 - URL de Neon Auth et de la Data API : `js/config.js` uniquement. Ce sont des URL publiques, sans secret.

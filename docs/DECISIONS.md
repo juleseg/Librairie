@@ -102,12 +102,12 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 
 ## Décisions prises (3 décembre 2026, étape 4)
 
-### D-021 — Suppression d'un emplacement non vide refusée par la base (précise D-003 et D-012)
+### D-021 — Suppression d'un emplacement non vide refusée par la base (précise D-003 et D-012) — *règles « armoire » et « étagère » remplacées par D-028 et D-029*
 - Décision : une pièce qui contient des armoires, une armoire qui contient des étagères, une étagère qui contient des livres ne peut pas être supprimée directement. Contrôle fait par trois triggers `BEFORE DELETE` (migration `20261203080000_refuse_delete_not_empty.sql`), en plus du contrôle à l'écran.
 - Raison : sans cela, supprimer une pièce emportait en silence ses armoires et ses étagères (cascade), et supprimer une étagère rendait ses livres « non rangés » sans prévenir. Un contrôle seulement à l'écran se contourne (écran périmé, autre appareil, appel direct à l'API).
 - Conséquence : on vide de bas en haut. La suppression d'une librairie entière reste possible (cascade) car le trigger ne bloque que si le parent existe encore. Les clés étrangères ne changent pas ; D-012 reste vrai (un livre peut n'avoir aucune étagère) mais ce n'est plus la conséquence d'une suppression d'étagère.
 
-### D-022 — Page Rangement : choix d'interface
+### D-022 — Page Rangement : choix d'interface — *étagères : voir D-027 et D-028*
 - Décision : arbre repliable Pièce > Armoire > Étagère ; une seule page pour les trois niveaux ; création, renommage et suppression sur place (pas de page par niveau) ; confirmation de suppression dans la page (pas de boîte `confirm()` du navigateur) ; largeur d'étagère de 1 à 500 cm (défaut 80, virgule acceptée, arrondie à 0,1) contrôlée dans le front.
 - Raison : mobile-first (D-007), une main, et textes toujours traduits (D-006). Pas de borne 1–500 dans la base : elle reste à 0–10 000 pour ne pas toucher au schéma existant ; le front est la seule règle d'usage.
 - Conséquence : `sort_order` n'est jamais envoyé par le front (D-009) ; il n'y a pas encore de réordonnancement. Le compteur de livres par étagère lit au plus 10 000 exemplaires par chargement : le contrôle de la base reste, lui, exact.
@@ -134,6 +134,24 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Décision : l'épaisseur affichée est l'estimation (D-008), modifiable ; elle n'est enregistrée dans `copies.thickness_cm` que si elle a été modifiée. Place restante = largeur − somme des épaisseurs des exemplaires posés (saisie, sinon estimation par les pages, sinon 2,5 cm). « Choisir une autre étagère » liste toutes les étagères avec leur place libre ; celles où le livre ne tient pas sont marquées « trop juste » mais restent choisissables (l'estimation peut se tromper). Doublon : détecté quand l'ISBN est déjà au catalogue et qu'un exemplaire existe dans la librairie ; l'appli demande s'il s'agit d'un exemplaire de plus.
 - Raison : l'utilisateur voit le vrai rayonnage et garde le dernier mot ; la règle de suggestion reste simple (D-005).
 - Conséquence : logique isolée dans `js/domain/thickness.js` et `placement.js`, testée par `node --test preview/tests/` ; aucune migration nécessaire (`books` et `copies` avaient déjà tout).
+
+## Décisions prises (3 décembre 2026, étape 6)
+
+### D-027 — Étagères numérotées, nom calculé par l'interface (précise D-003 et D-009, remplace la partie « étagère renommable » de D-022)
+- Décision : une étagère n'a plus de nom propre. Son numéro est `sort_order` (1, 2, 3… sans trou, par armoire) ; l'interface affiche « Étagère 2 » ou « Shelf 2 » selon la langue (`shelf.name` dans `locales/`). Les étagères ne se renomment pas, ne se créent pas une à une et ne se déplacent pas ; seule leur largeur se modifie. Vocabulaire : l'« armoire » est le meuble (le « meuble bibliothèque ») et garde ce mot dans l'interface ; la « librairie » reste le foyer.
+- Raison : des noms libres donnaient des étagères difficiles à situer et des doublons ; un numéro suffit pour retrouver un livre, et la langue de l'interface change le nom sans toucher aux données.
+- Conséquence : la base garantit la numérotation (index unique `(cabinet_id, sort_order)`, trigger d'insertion qui attribue « dernier + 1 », numéro non modifiable). Les étagères existantes ont été renumérotées dans leur ordre actuel ; les livres restent à leur place (ils pointent sur l'identifiant de l'étagère). **La colonne `shelves.name` est conservée** parce que la version publiée la lit encore : la base la remplit (« Étagère N », en français) et ignore toute valeur envoyée ; la nouvelle interface ne la lit jamais. Elle sera supprimée quand la racine n'en dépendra plus. Les noms personnalisés des étagères existantes sont donc écrasés (aucun n'existait sur `main` : une armoire sans étagère).
+
+### D-028 — Armoire créée avec ses étagères ; nombre d'étagères modifiable (précise D-005)
+- Décision : on crée une armoire avec son nom, son nombre d'étagères (1 à 30, défaut 5) et une largeur commune (1 à 500 cm, défaut 80), enregistrée dans `cabinets.shelf_width_cm`. Changer le nombre ensuite : ajout à la suite avec la largeur commune ; retrait seulement des dernières étagères, et seulement si elles sont vides, sinon refus avec le numéro des étagères qui contiennent des livres. Deux fonctions de la base font ce travail en une seule transaction : `create_cabinet(pièce, nom, nombre, largeur)` et `set_shelf_count(armoire, nombre)` ; l'interface contrôle d'abord à l'écran, la base refuse de toute façon (écran périmé, autre appareil).
+- Raison : ajouter une armoire de 5 étagères ne doit pas demander 5 créations ; les règles de retrait doivent tenir même si l'écran n'est pas à jour.
+- Conséquence : une suppression directe d'étagère n'est acceptée par la base que pour la dernière de l'armoire et si elle est vide ; 30 étagères au plus, aussi par insertion directe. La limite basse de 1 n'est contrôlée que par les fonctions : une armoire créée avant l'étape 6 peut avoir 0 étagère (c'est le cas de « Bibliothèque 1 » sur `main`), on lui en donne avec le champ « nombre d'étagères ». La largeur commune n'est pas modifiable après coup (non demandé) ; les largeurs restent modifiables étagère par étagère.
+- Version publiée : elle continue de fonctionner (création d'étagères une à une, modification de largeur). Seul changement visible tant que la racine n'est pas mise à jour : supprimer une étagère qui n'est pas la dernière est refusé par la base (message d'erreur générique).
+
+### D-029 — Suppression d'une armoire : refusée seulement si elle contient des livres (remplace la règle « armoire avec étagères » de D-021)
+- Décision : une armoire dont les étagères sont toutes vides peut être supprimée ; ses étagères partent avec elle (cascade). Refus (SQLSTATE 23503, message `not_empty:`) si au moins une de ses étagères contient un livre.
+- Raison : avec la création automatique, toute armoire a des étagères ; refuser sa suppression « tant qu'elle a des étagères » l'aurait rendue impossible, puisqu'on ne peut plus retirer la dernière étagère à la main.
+- Conséquence : on vide l'armoire de ses livres, puis on la supprime. La règle pour les pièces (refus si elles contiennent des armoires) ne change pas.
 
 ## Propositions à valider
 

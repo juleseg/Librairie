@@ -72,7 +72,8 @@ librairie-virtuelle/
 │  │  └─ scanner.js        caméra + lecture du code-barres
 │  ├─ domain/
 │  │  ├─ thickness.js      épaisseur estimée
-│  │  └─ placement.js      premier emplacement libre
+│  │  ├─ placement.js      premier emplacement libre
+│  │  └─ shelves.js        nombre d'étagères (1 à 30), retrait des dernières étagères vides
 │  └─ ui/scan.js        page Scanner et confirmation
 ├─ locales/
 │  ├─ fr.json

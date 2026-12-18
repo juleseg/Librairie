@@ -11,8 +11,8 @@ Branches Neon : `main` (production) et `test-migrations` (essais, avec 3 comptes
 | `libraries` | Une librairie (un foyer) | id, name, created_by, created_at |
 | `library_members` | Qui a accès à quelle librairie | library_id, user_id, role (`owner` ou `member`), created_at |
 | `rooms` | Pièces | id, library_id, name, sort_order |
-| `cabinets` | Armoires | id, room_id, name, sort_order |
-| `shelves` | Étagères | id, cabinet_id, name, width_cm, sort_order |
+| `cabinets` | Armoires | id, room_id, name, sort_order, shelf_width_cm (largeur commune des étagères, 1 à 500, défaut 80) |
+| `shelves` | Étagères | id, cabinet_id, name (repli rempli par la base, voir § 3 bis), width_cm, sort_order (numéro 1, 2, 3…) |
 | `books` | Catalogue commun (une fiche par ISBN) | id, isbn, title, authors, cover_url, pages, source, created_at |
 | `copies` | Exemplaires physiques | id, library_id, book_id, shelf_id, position, thickness_cm, added_by, created_at |
 | `invitations` | Invitations à rejoindre une librairie | id, library_id, email, token, status, created_at |
@@ -32,7 +32,7 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 - `neon_auth."user"` est la table des comptes, gérée par Neon Auth (lecture seule pour nous).
 - Supprimer une librairie supprime ses pièces, armoires, étagères, exemplaires, membres et invitations.
 - Supprimer un compte supprime ses liens `library_members` ; `created_by` et `added_by` passent à vide.
-- **Une pièce, une armoire ou une étagère non vide ne peut pas être supprimée** (pièce avec armoires, armoire avec étagères, étagère avec livres) : la base refuse (D-021, migration `20261203080000`). Il faut vider de bas en haut : livres, puis étagères, puis armoires, puis pièce. Seule la suppression de la librairie entière emporte tout son contenu.
+- **Suppressions refusées par la base** : une pièce qui contient des armoires ; une armoire dont une étagère contient des livres (D-029, migration `20261203150000`) ; une étagère qui contient des livres ou qui n'est pas la dernière de son armoire (D-028). Une armoire sans livre peut être supprimée : ses étagères vides partent avec elle. Seule la suppression de la librairie entière emporte tout son contenu.
 - Un livre peut rester sans étagère (`shelf_id` vide) : c'est un choix de rangement, pas une conséquence d'une suppression.
 - Une fiche `books` ne peut pas être supprimée tant qu'un exemplaire l'utilise.
 
@@ -41,11 +41,23 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 - **ISBN** : 13 chiffres (le front convertit les ISBN-10). Facultatif pour un livre saisi à la main sans code-barres. Unique.
 - **cover_url** : doit commencer par `https://`. Construite par le front avec l'identifiant de couverture Open Library : `https://covers.openlibrary.org/b/id/<cover_i>-M.jpg`. Jamais à partir de l'ISBN.
 - **source** : `openlibrary`, `googlebooks` ou `manual`.
-- **width_cm** : obligatoire, supérieur à 0 (la base accepte jusqu'à 10 000, 1 décimale). Le front impose de 1 à 500 cm, 80 par défaut.
+- **width_cm** : obligatoire, supérieur à 0 (la base accepte jusqu'à 10 000, 1 décimale). Le front et les fonctions `create_cabinet` / `set_shelf_count` imposent de 1 à 500 cm, 80 par défaut. **shelf_width_cm** (armoire) : de 1 à 500, 80 par défaut ; c'est la largeur des étagères ajoutées.
 - **thickness_cm** : vide = le front estime (pages × 0,006 cm, ou 2,5 cm). Rempli = valeur saisie à la main, prioritaire.
 - **shelf_id** vide = livre non rangé (prêté, en attente).
-- **sort_order** : rempli automatiquement (dernier + 1 dans le même parent) à la création, modifiable ensuite (pas d'écran de réordonnancement pour l'instant).
-- **name** (pièce, armoire, étagère) : 1 à 100 caractères après suppression des espaces.
+- **sort_order** : rempli automatiquement (dernier + 1 dans le même parent) à la création. Pièces et armoires : modifiable (pas d'écran de réordonnancement pour l'instant). **Étagères : c'est le numéro, toujours continu (1, 2, 3… sans trou) et non modifiable** (§ 3 bis).
+- **name** (pièce, armoire) : 1 à 100 caractères après suppression des espaces. Pour une étagère, voir § 3 bis.
+
+## 3 bis. Étagères numérotées (étape 6, migration `20261203150000`)
+
+- **Numéro** : `shelves.sort_order`, de 1 à 30, continu dans l'armoire. Garanti par un index unique `(cabinet_id, sort_order)` et le trigger `shelves_before_insert` : le numéro d'une nouvelle étagère est toujours « dernier + 1 » (la valeur envoyée est ignorée) ; une armoire a 30 étagères au plus (erreur `max_shelves`, SQLSTATE 23514). Un verrou par armoire évite deux numéros identiques en cas d'ajouts simultanés.
+- **Nom** : l'interface calcule « Étagère N » / « Shelf N » à partir du numéro et de la langue. La colonne `shelves.name` n'est conservée que pour la version publiée, qui la lit : la base la remplit (« Étagère N », en français) à chaque insertion et mise à jour, quoi qu'on lui envoie. À supprimer quand la racine ne la lit plus.
+- **Non modifiable** : ni le numéro ni l'armoire d'une étagère (droits `UPDATE` retirés sur `sort_order` et `cabinet_id`, et trigger `shelves_before_update`). Seule la largeur (`width_cm`) se modifie.
+- **Suppression directe** (trigger `shelves_before_delete`) : refusée si l'étagère contient des livres (`not_empty: shelves=N`) ou si ce n'est pas la dernière de l'armoire (`not_last: shelves=N`). Quand l'armoire elle-même est supprimée (cascade), aucun contrôle : l'armoire n'existe déjà plus.
+- **`create_cabinet(p_room_id, p_name, p_shelf_count default 5, p_width_cm default 80)`** → identifiant de l'armoire. Crée l'armoire et ses étagères 1 à N, toutes à la largeur commune, en une transaction. Erreurs : `bad_name`, `bad_shelf_count`, `bad_width` (23514), `not_found` (P0002, pièce absente ou d'une autre librairie).
+- **`set_shelf_count(p_cabinet_id, p_count)`** : ajoute à la suite (largeur = `cabinets.shelf_width_cm`) ou retire les dernières ; si une étagère à retirer contient des livres, rien n'est retiré et l'erreur est `not_empty: shelves=4,5` (numéros concernés). Mêmes erreurs de bornes (1 à 30) et `not_found`.
+- Les deux fonctions s'exécutent avec les droits de l'appelant (la RLS s'applique) ; exécution réservée au rôle `authenticated`. Elles sont appelées par l'appli via `js/data/repo.js` (`createCabinet`, `setShelfCount`).
+- **Migration des données** : les étagères existantes de chaque armoire sont renumérotées 1, 2, 3… dans l'ordre `(sort_order, id)` ; les exemplaires (`copies.shelf_id`) pointent sur l'identifiant de l'étagère, donc les livres restent à leur place. La largeur commune d'une armoire existante est la largeur la plus fréquente de ses étagères (80 si elle n'en a pas).
+- **Armoire sans étagère** : possible pour une armoire créée avant l'étape 6 (la base n'impose pas de minimum en insertion directe) ; l'appli permet d'en ajouter avec « nombre d'étagères ».
 
 ## 4. Sécurité (RLS) en français simple
 
@@ -104,6 +116,8 @@ Le schéma n'utilise ni fonctions Neon, ni Realtime, ni stockage. Il dépend de 
 `db/tests/01_rls_two_users.sql` : deux utilisateurs, isolation complète, refus des écritures croisées, accès anonyme refusé, invitation, compte non vérifié. À rejouer après chaque nouvelle migration, avec le propriétaire de la base.
 
 `db/tests/02_refuse_delete_not_empty.sql` : refus de suppression d'une pièce, d'une armoire, d'une étagère non vides ; suppression acceptée des éléments vides ; la cascade de suppression d'une librairie reste possible. Même mode d'emploi que le test 01 (le script annule tout à la fin).
+
+`db/tests/03_shelves_numbering.sql` : création d'une armoire de 4 étagères (numéros 1 à 4, noms, largeur commune), valeurs par défaut (5 étagères, 80 cm), bornes refusées (0, 31, largeur 0 ou 501, nom vide), ajout de 2 étagères, retrait d'une étagère vide, retrait refusé avec le numéro des étagères qui contiennent des livres, suppression directe refusée pour une étagère qui n'est pas la dernière ou qui contient un livre, numéro et nom imposés par la base, maximum de 30, suppression d'une armoire (refusée avec livres, acceptée sans), autre compte refusé. Le test lance `perform auth.user_id()` en premier pour charger l'extension JWT de la session. Les tests 01 et 02 ont été adaptés à la numérotation (numéro non modifiable, armoire avec livre).
 
 **En local** (Postgres nu, Neon simulé par `00_stub_neon.sql`, qui crée aussi les 3 comptes) :
 

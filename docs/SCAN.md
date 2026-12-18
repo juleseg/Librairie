@@ -1,6 +1,6 @@
 # Scan — code-barres ISBN (EAN-13)
 
-État au 3 décembre 2026 (étape 5) : option A retenue et codée dans `preview/` (D-024), puis publiée à la racine. Le § 7 décrit ce qui est en place.
+État au 3 décembre 2026 (étape 5) : option A retenue et codée dans `preview/` (D-024). Le § 7 décrit ce qui est en place.
 
 ## 1. Contexte
 

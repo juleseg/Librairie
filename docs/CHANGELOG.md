@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.4.0 — 3 décembre 2026 (étape 6 : gestion des étagères) — publié à la racine le 18 décembre 2026
+
+- **Création d'une armoire** : nom, nombre d'étagères (1 à 30, défaut 5) et largeur commune (1 à 500 cm, défaut 80). Les étagères sont créées automatiquement et numérotées : « Étagère 1 », « Étagère 2 »… (« Shelf 1 »… en anglais). Le nom affiché est calculé à partir du numéro et de la langue, jamais lu en base (D-027).
+- **Les étagères ne se renomment plus et ne se créent plus une à une** ; leur largeur reste modifiable étagère par étagère.
+- **Changer le nombre d'étagères d'une armoire** : ajout à la suite avec la largeur commune ; retrait des seules dernières étagères, et seulement si elles sont vides, sinon refus qui nomme l'étagère contenant des livres (D-028). Contrôle à l'écran puis dans la base.
+- **Supprimer une armoire** : refusé seulement si elle contient des livres ; ses étagères vides partent avec elle (D-029).
+- Page Rangement, écran de confirmation du scan (« Salon > Armoire A > Étagère 2 ») et liste « Choisir une autre étagère » : noms calculés. Textes FR/EN, erreurs visibles (nombre invalide, largeur invalide, étagères non vides, élément disparu, réseau).
+- Base : migration `20261203150000_shelves_numbering.sql` — renumérotation des étagères existantes (les livres restent à leur place), colonne `cabinets.shelf_width_cm`, index unique `(cabinet_id, sort_order)`, triggers sur `shelves`, fonctions `create_cabinet` et `set_shelf_count`. Testée sur la branche Neon `test-migrations` (test `db/tests/03_shelves_numbering.sql`, tests 01 et 02 adaptés), puis appliquée sur `main`. La colonne `shelves.name` est conservée pour la version publiée.
+- Version publiée (0.3.0) : vérifiée après la migration sur `main` (lecture, création d'étagères une à une, modification de largeur). Seul changement visible : supprimer une étagère qui n'est pas la dernière est refusé.
+- Données : `repo.js` gagne `createRoom`, `createCabinet`, `setShelfCount`, `updateShelfWidth` ; `createNode` disparaît, `updateNode` et `deleteNode` ne servent plus que pour pièces et armoires. Logique dans `js/domain/shelves.js` ; 15 tests Node (`node --test preview/tests/domain.test.mjs`).
+
 ## 0.3.0 — 3 décembre 2026 (étape 5 : scan et rangement) — publié à la racine
 
 - Méthode : version de test `preview/` sur https://juleseg.github.io/Librairie/preview/ avec bandeau « Version de test » ; la racine (0.2.0) n'a changé qu'après validation (D-023). Essai d'artefact Claude abandonné et artefact supprimé.
