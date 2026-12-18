@@ -40,6 +40,7 @@ async function wrap(fn) {
     // « not_empty: shelves=5,6 » → numéros des étagères qui contiennent des livres.
     const shelves = e?.shelves ?? (/shelves=([0-9,]+)/.exec(String(e?.message ?? ''))?.[1] || '').split(',').filter(Boolean).map(Number);
     if (shelves.length) err.shelves = shelves;
+    err.__code = err.code;   // un appel imbriqué (wrap dans wrap) garde le code d'origine
     throw err;
   }
 }
@@ -186,6 +187,24 @@ export const repo = {
   addCopy: ({ libraryId, bookId, shelfId = null, thicknessCm = null }) => wrap(async () => {
     const res = await neon.insertCopy({ library_id: libraryId, book_id: bookId, shelf_id: shelfId, thickness_cm: thicknessCm });
     return res.id;
+  }),
+
+  // Mes livres (étape 7) : exemplaires + fiches + arbre de rangement (pour l'emplacement en toutes lettres).
+  // Les fiches sont lues par paquets de 100 identifiants (URL de la Data API raisonnable).
+  loadMyBooks: (libraryId) => wrap(async () => {
+    const [copies, tree] = await Promise.all([neon.selectCopies(libraryId), repo.loadStructure(libraryId)]);
+    const ids = [...new Set((copies || []).map((c) => c.book_id))];
+    const books = [];
+    for (let i = 0; i < ids.length; i += 100) books.push(...((await neon.selectBooks(ids.slice(i, i + 100))) || []));
+    return { copies: copies || [], books: books.map(toBook), tree };
+  }),
+  // Déplacer un exemplaire : shelfId vide = sans emplacement (« ranger plus tard »).
+  moveCopy: (copyId, shelfId) => wrap(async () => {
+    touched(await neon.updateRow('copies', copyId, { shelf_id: shelfId || null }));
+  }),
+  // Retirer un exemplaire de la librairie. La fiche du livre reste au catalogue commun (D-014).
+  removeCopy: (copyId) => wrap(async () => {
+    touched(await neon.deleteRow('copies', copyId));
   }),
 };
 

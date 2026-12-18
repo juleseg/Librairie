@@ -46,6 +46,12 @@ export const neon = {
   countCopiesOfBook: (libraryId, bookId) => run(() =>
     client.from('copies').select('id').eq('library_id', libraryId).eq('book_id', bookId)),
   insertCopy: (copy) => run(() => client.from('copies').insert(copy).select('id').single()),
+  // Mes livres (étape 7) : tous les exemplaires de la librairie, puis leurs fiches.
+  selectCopies: (libraryId) => run(() =>
+    client.from('copies').select('id, book_id, shelf_id, thickness_cm, created_at').eq('library_id', libraryId)
+      .order('created_at', { ascending: true }).range(0, 9999)),
+  selectBooks: (bookIds) => run(() =>
+    client.from('books').select('id, isbn, title, authors, cover_url, pages, source').in('id', bookIds).range(0, 9999)),
   // Écritures : renvoient la ligne (insert) ou la liste des lignes touchées (update, delete).
   // Une liste vide = rien n'a été touché (ligne absente ou non visible par la RLS).
   insertRow: (table, row) => run(() => client.from(table).insert(row).select('id').single()),
