@@ -7,6 +7,13 @@ export function toCode(e) {
   const text = `${e?.code ?? ''} ${e?.message ?? ''} ${e?.status ?? ''}`.toLowerCase();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
+  // Partage (étape 8) : messages à préfixe stable (migration 20261218100000). Avant « forbidden ».
+  if (/owner_cannot_leave/.test(text)) return 'owner_cannot_leave';
+  if (/already_member/.test(text)) return 'already_member';
+  if (/bad_email/.test(text)) return 'bad_email';
+  if (/invitation_wrong_email/.test(text)) return 'invitation_wrong_email';
+  if (/invitation_invalid/.test(text)) return 'invitation_invalid';
+  if (/email_not_verified:/.test(text)) return 'email_not_verified';
   // Étagères (étape 6) : la base répond avec des messages à préfixe stable (migration 20261203150000).
   if (/not_empty:\s*shelves=/.test(text)) return 'shelves_not_empty';
   if (/not_last/.test(text)) return 'not_last';
@@ -52,6 +59,7 @@ const KINDS = {
   cabinet: { table: 'cabinets' },
 };
 export const SHELF_WIDTH = { min: 1, max: 500, default: 80 };
+export const INVITE_DAYS = 14;   // validité d'une invitation (comme la base)
 export { SHELF_COUNT };
 
 const bad = (code) => Object.assign(new Error(code), { __code: code });
@@ -87,15 +95,46 @@ export const repo = {
       return !!(s && (s.session || s.user));
     } catch { return false; }
   },
-  // Après chaque connexion : crée la librairie personnelle si besoin, puis la lit.
-  async loadPersonalLibrary(defaultName) {
+  // Partage (étape 8) : toutes mes librairies (la personnelle d'abord), avec mon rôle dans chacune.
+  // ensure_personal_library d'abord : un nouveau compte a toujours sa librairie.
+  async loadLibraries(defaultName) {
     return wrap(async () => {
-      const id = await neon.rpc('ensure_personal_library', { p_name: defaultName });
-      if (!id) throw Object.assign(new Error('ensure_personal_library a renvoyé une valeur vide'), { __code: 'unknown' });
-      const libs = await neon.selectLibraries();
-      return (libs || []).find((l) => l.id === id) || (libs || [])[0] || null;
+      await neon.rpc('ensure_personal_library', { p_name: defaultName });
+      const libs = (await neon.rpc('my_libraries', {})) || [];
+      return libs.map((l) => ({
+        id: l.id, name: l.name, role: l.role, isOwner: l.role === 'owner', isPersonal: !!l.is_personal,
+        ownerName: l.owner_name || '', memberCount: Number(l.member_count) || 1,
+      }));
     });
   },
+  renameLibrary: (id, name) => wrap(async () => {
+    touched(await neon.updateRow('libraries', id, { name: cleanName(name) }));
+  }),
+  listMembers: (libraryId) => wrap(async () => ((await neon.rpc('library_members_list', { p_library_id: libraryId })) || [])
+    .map((m) => ({ userId: m.user_id, name: m.name, email: m.email, role: m.role, isMe: !!m.is_me }))),
+  // Invitations encore valides (14 jours, D-033).
+  listInvitations: (libraryId) => wrap(async () => ((await neon.selectPendingInvitations(libraryId)) || [])
+    .filter((i) => Date.now() - Date.parse(i.created_at) < INVITE_DAYS * 864e5)),
+  // Renvoie le jeton du lien à partager (le même si une invitation valide existe déjà pour cette adresse).
+  createInvitation: (libraryId, email) => wrap(async () => {
+    const e = String(email ?? '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('bad_email');
+    return neon.rpc('create_invitation', { p_library_id: libraryId, p_email: e });
+  }),
+  revokeInvitation: (id) => wrap(async () => {
+    touched(await neon.updateRow('invitations', id, { status: 'revoked' }));
+  }),
+  // Ce que montre un lien : null si le lien n'existe pas.
+  invitationInfo: (token) => wrap(async () => {
+    const r = ((await neon.rpc('invitation_info', { p_token: token })) || [])[0];
+    return r ? { libraryId: r.library_id, libraryName: r.library_name, ownerName: r.owner_name, email: r.email, state: r.state, emailMatches: !!r.email_matches } : null;
+  }),
+  myInvitations: () => wrap(async () => ((await neon.rpc('my_invitations', {})) || [])
+    .map((i) => ({ token: i.token, libraryId: i.library_id, libraryName: i.library_name, ownerName: i.owner_name }))),
+  acceptInvitation: (token) => wrap(() => neon.rpc('accept_invitation', { p_token: token })),
+  declineInvitation: (token) => wrap(() => neon.rpc('decline_invitation', { p_token: token })),
+  leaveLibrary: (libraryId) => wrap(() => neon.rpc('leave_library', { p_library_id: libraryId })),
+  removeMember: (libraryId, userId) => wrap(() => neon.rpc('remove_member', { p_library_id: libraryId, p_user_id: userId })),
 
   // Arbre complet de la librairie : pièces > armoires > étagères (+ nombre de livres par étagère).
   async loadStructure(libraryId) {

@@ -11,6 +11,8 @@ const emailField = (v = '') => `<label>${t('field.email')}<input name="email" ty
 const passField = (label, auto) => `<label>${label}<input name="password" type="password" autocomplete="${auto}" minlength="8" required></label>`;
 const codeField = () => `<label>${t('field.code')}<input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>`;
 const isCode = (c) => /^\d{6}$/.test(c);
+// Lien d'invitation ouvert avant la connexion (étape 8) : on le rappelle sur l'écran de connexion.
+const hasInvite = () => { try { return !!localStorage.getItem('pendingInvite'); } catch { return false; } };
 
 // ctx.onLoggedIn() est appelé quand la session est ouverte ; ctx.go(nom, données) change d'écran.
 export function renderLogin(ctx, { notice = '' } = {}) {
@@ -20,6 +22,7 @@ export function renderLogin(ctx, { notice = '' } = {}) {
     <div class="stack"><button class="secondary" id="toSignup">${t('login.toSignup')}</button>
     <button class="link" id="forgot">${t('login.forgot')}</button></div>`;
   if (notice) showMessage('ok', notice);
+  else if (hasInvite()) showMessage('ok', t('invite.loginHint'));
   const f = app().querySelector('#f');
   f.onsubmit = (ev) => {
     ev.preventDefault();

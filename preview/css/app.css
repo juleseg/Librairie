@@ -78,3 +78,17 @@ button.bookrow{display:flex;gap:12px;align-items:flex-start;text-align:left;back
 .cover.large{width:150px;height:225px;font-size:1rem;margin:0 auto 12px}
 .detail{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin:4px 0 14px}
 .suggest.none{background:#fff4d6}
+.libpick{margin:6px 0 4px;font-weight:600}
+.libpick select{font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+.invite-card{display:flex;flex-direction:column;gap:10px;background:#eef3ff;border:1px solid #c9d7fb;border-radius:12px;padding:12px 14px;margin:14px 0 0}
+.members{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.member{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.member-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.member-text{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.member-text .hint{font-size:.85rem}
+.badge{font-size:.75rem;font-weight:600;border-radius:999px;padding:3px 10px;background:#eef0f4;color:var(--muted);white-space:nowrap}
+.badge.owner{background:#e3ebff;color:var(--accent)}
+button.danger-link{color:var(--err);text-align:left;width:auto;padding:0}
+.invite-link{gap:8px}
+.invite-link input{font-size:.85rem;padding:10px;background:#fff}
+.invite-text{color:var(--fg);font-size:1.1rem}
