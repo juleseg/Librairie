@@ -5,6 +5,8 @@ import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } fr
 import { renderHome } from './ui/home.js';
 import { renderStructure } from './ui/structure.js';
 import { renderScan } from './ui/scan.js';
+import { renderBooks } from './ui/books.js';
+import { initPwa } from './pwa.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
 let current = { name: 'login', data: {} };
@@ -15,6 +17,7 @@ const ctx = {
   openHome(lib) { current = { name: 'home', data: lib }; renderHome(ctx, lib); },
   openStructure(lib) { current = { name: 'structure', data: lib }; return renderStructure(ctx, lib); },
   openScan(lib) { current = { name: 'scan', data: lib }; return renderScan(ctx, lib); },
+  openBooks(lib) { current = { name: 'books', data: lib }; return renderBooks(ctx, lib); },
 };
 
 async function showHome() {
@@ -42,6 +45,7 @@ function rerender() {
   if (current.name === 'home') renderHome(ctx, current.data);
   else if (current.name === 'structure') renderStructure(ctx, current.data, { cached: true });
   else if (current.name === 'scan') renderScan(ctx, current.data, { cached: true });
+  else if (current.name === 'books') renderBooks(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
 }
 
@@ -61,6 +65,7 @@ function showPreviewBanner() {
 }
 
 async function start() {
+  initPwa();
   await setLang(detectLang());
   showPreviewBanner();
   const sel = document.getElementById('lang');

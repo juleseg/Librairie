@@ -153,6 +153,20 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Raison : avec la création automatique, toute armoire a des étagères ; refuser sa suppression « tant qu'elle a des étagères » l'aurait rendue impossible, puisqu'on ne peut plus retirer la dernière étagère à la main.
 - Conséquence : on vide l'armoire de ses livres, puis on la supprime. La règle pour les pièces (refus si elles contiennent des armoires) ne change pas.
 
+## Décisions prises (18 décembre 2026, étape 7)
+
+### D-030 — Page « Mes livres » : tout est lu une fois, recherche et filtre à l'écran
+- Décision : la page lit en une fois tous les exemplaires de la librairie (`copies`), leurs fiches (`books`, par paquets de 100) et l'arbre de rangement. Recherche instantanée (titre, auteurs ou ISBN, sans accents ni majuscules, tous les mots saisis), filtre par pièce, armoire, étagère ou « sans emplacement », tri alphabétique par titre. Affichage par 50, bouton « Afficher N livres de plus ». Une ligne = un exemplaire : deux exemplaires du même livre apparaissent deux fois, chacun avec son emplacement.
+- Fiche : grande couverture, auteurs, pages, épaisseur (saisie ou estimée), ISBN, emplacement en toutes lettres. « Déplacer » liste les étagères avec leur place libre (« trop juste » en rouge, déplacement possible quand même, comme au scan) et propose « Retirer de l'étagère ». « Retirer de la librairie » supprime l'exemplaire après confirmation ; la fiche reste au catalogue commun (D-014).
+- Raison : une librairie personnelle compte quelques centaines à quelques milliers de livres ; tout lire est rapide, et la recherche reste instantanée sans requête à chaque lettre. Pas de migration : les droits `update`/`delete` sur `copies` existaient déjà (RLS par librairie).
+- Conséquence : logique dans `js/domain/books.js` (7 tests dans `preview/tests/books.test.mjs`), écran dans `js/ui/books.js`, couverture partagée avec le Scanner dans `js/ui/cover.js`. Au-delà de 10 000 exemplaires il faudra paginer côté base.
+
+### D-031 — Appli installable depuis Chrome (PWA)
+- Décision (demande de Jules) : `manifest.webmanifest` (nom « Librairie », plein écran sans barre d'adresse, bleu `#1f4fd8`), icônes dans `icons/` (192, 512, « maskable » pour Android, icône iPhone, favicon) et service worker `sw.js`. L'accueil affiche « Installer l'appli sur ce téléphone » quand Chrome le permet ; sur iPhone, une consigne (Partager > Sur l'écran d'accueil).
+- Service worker « réseau d'abord » : chaque fichier de l'appli est demandé au réseau, la copie en cache ne sert que hors ligne. Les appels à Neon et aux catalogues (autres domaines) ne passent jamais par lui. Ainsi une mise à jour poussée sur GitHub est vue tout de suite et le cache ne peut pas servir une vieille version.
+- Raison : appli « téléchargeable » sans magasin d'applications ni build ; GitHub Pages sert en HTTPS, condition nécessaire.
+- Conséquence : la racine et `preview/` ont chacune leur service worker (portées `/Librairie/` et `/Librairie/preview/`), donc deux applis installables distinctes. Hors ligne, l'écran s'ouvre mais les données ne se chargent pas (message « Pas de connexion »). Ajouter un nouveau fichier JS : l'ajouter aussi à la liste `SHELL` de `sw.js` et changer `CACHE` (`librairie-v2`…).
+
 ## Propositions à valider
 
 Aucune en attente.

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.5.0 — 18 décembre 2026 (étape 7 : Mes livres + appli installable)
+
+- Accueil : nouveau bouton **Mes livres**.
+- **Mes livres** : liste avec couverture, titre, auteur et emplacement en toutes lettres (« Salon > Armoire A > Étagère 2 », ou « Sans emplacement »). Recherche instantanée par titre, auteur ou ISBN (accents et majuscules ignorés). Filtre par pièce, armoire, étagère ou « sans emplacement ». Tri par titre. Chargement par 50 avec « Afficher N livres de plus » (D-030).
+- **Fiche d'un livre** : grande couverture, auteurs, pages, épaisseur, ISBN, emplacement. **Déplacer** (liste des étagères avec la place libre, ou « Retirer de l'étagère ») et **Retirer de la librairie** avec confirmation.
+- **Appli installable** depuis Chrome : manifeste, icônes, service worker « réseau d'abord », bouton « Installer l'appli sur ce téléphone » sur l'accueil ; consigne sur iPhone (D-031).
+- Données : `repo.js` gagne `loadMyBooks`, `moveCopy`, `removeCopy` ; `neon-repo.js` gagne `selectCopies`, `selectBooks`. Aucune migration (droits déjà en place sur `copies`).
+- Textes FR/EN ; erreurs visibles (réseau, élément disparu, droits). 22 tests Node (`node --test preview/tests/*.test.mjs`) et essai complet de la page dans Chrome avec des données simulées (60 livres, recherche, filtre, déplacement, retrait, passage en anglais).
+- Publication : poussé dans `preview/` puis recopié à la racine le même jour, à la demande de Jules (« tu continues tout en autonomie »).
+
 ## 0.4.0 — 3 décembre 2026 (étape 6 : gestion des étagères) — publié à la racine le 18 décembre 2026
 
 - **Création d'une armoire** : nom, nombre d'étagères (1 à 30, défaut 5) et largeur commune (1 à 500 cm, défaut 80). Les étagères sont créées automatiquement et numérotées : « Étagère 1 », « Étagère 2 »… (« Shelf 1 »… en anglais). Le nom affiché est calculé à partir du numéro et de la langue, jamais lu en base (D-027).

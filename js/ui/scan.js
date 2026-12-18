@@ -3,6 +3,7 @@
 import { repo } from '../data/repo.js';
 import { t } from '../i18n.js';
 import { app, esc, showMessage, showError, clearMessage, busy, shelfName } from './dom.js';
+import { cover } from './cover.js';
 import { normalizeIsbn } from '../books/isbn.js';
 import { lookupBook } from '../books/lookup.js';
 import { startLiveScan, readIsbnFromPhoto } from '../scan/scanner.js';
@@ -96,18 +97,6 @@ function viewManual() {
       <button type="submit">${t('scan.continue')}</button>
       <button type="button" class="secondary" data-action="restart">${t('structure.cancel')}</button>
     </form>`;
-}
-
-function cover(b) {
-  const fallback = `<div class="cover fallback" style="background:${colorFor(b.title)}"><span>${esc(b.title)}</span></div>`;
-  if (!b.cover_url) return fallback;
-  return `<img class="cover" src="${esc(b.cover_url)}" alt="" data-fallback="${esc(fallback)}">`;
-}
-
-function colorFor(text) {
-  let h = 0;
-  for (const ch of String(text)) h = (h * 31 + ch.codePointAt(0)) % 360;
-  return `hsl(${h} 45% 38%)`;
 }
 
 const bookCard = (b) => `<div class="book">${cover(b)}
@@ -326,12 +315,6 @@ function onSubmit(e) {
     return openConfirm();
   }
 }
-
-// Image de couverture cassée → titre sur fond de couleur.
-document.addEventListener('error', (e) => {
-  const img = e.target;
-  if (img?.tagName === 'IMG' && img.dataset.fallback) img.outerHTML = img.dataset.fallback;
-}, true);
 
 // Téléphone verrouillé ou appli en arrière-plan : on coupe la caméra.
 document.addEventListener('visibilitychange', () => {

@@ -13,13 +13,13 @@ Procédure :
 3. Après le message « valide, pousse sur Git », Claude recopie `preview/` vers la racine, puis pousse :
    ```sh
    # depuis la racine du dépôt : remplace uniquement les fichiers de l'appli (db/, docs/, preview/ ne sont pas touchés)
-   for d in css js locales vendor; do rm -rf "./$d" && cp -r "preview/$d" "./$d"; done
-   cp preview/index.html ./index.html
-   git add index.html css js locales vendor docs README.md && git commit && git push
+   for d in css js locales vendor icons; do rm -rf "./$d" && cp -r "preview/$d" "./$d"; done
+   cp preview/index.html preview/manifest.webmanifest preview/sw.js ./
+   git add index.html manifest.webmanifest sw.js css js locales vendor icons docs README.md && git commit && git push
    ```
    Le bandeau disparaît à la racine ; `preview/` reste en place pour l'étape suivante. Les documents de `docs/` sont poussés à ce moment-là.
 
-Cache : GitHub Pages fait garder les fichiers 10 minutes par le navigateur. Juste après une mise à jour, un mélange d'ancien et de nouveau fichiers peut casser une page. Attendre 10 minutes, ou recharger sans cache (ordinateur : Ctrl+Maj+R ; téléphone : fermer l'onglet et le rouvrir, ou vider le cache du site).
+Cache : depuis l'étape 7, le service worker redemande chaque fichier au réseau (D-031), ce qui évite le mélange d'ancienne et de nouvelle version ; avant lui, GitHub Pages faisait garder les fichiers 10 minutes par le navigateur. Juste après une mise à jour, un mélange d'ancien et de nouveau fichiers peut casser une page. Attendre 10 minutes, ou recharger sans cache (ordinateur : Ctrl+Maj+R ; téléphone : fermer l'onglet et le rouvrir, ou vider le cache du site).
 
 L'artefact Claude a été essayé puis abandonné (D-023) : le cadre de l'artefact bloque les connexions vers Neon et vers les catalogues, et la caméra.
 
@@ -125,7 +125,7 @@ order by c.created_at desc limit 20;
 
 `thickness_cm` n'est rempli que si l'épaisseur a été modifiée à la main (D-008) ; `etagere` vide = rangé plus tard.
 
-## 3 quater. Tester les étagères (étape 6, sur `preview/`)
+## 3 quater. Tester les étagères (étape 6)
 
 Sur https://juleseg.github.io/Librairie/preview/, connecté, avec au moins une pièce :
 
@@ -147,6 +147,21 @@ select cabinet_id, count(*) as nb, max(sort_order) as dernier
 from public.shelves group by cabinet_id
 having count(*) <> max(sort_order) or min(sort_order) <> 1;
 ```
+
+## 3 quinquies. Tester « Mes livres » et l'installation (étape 7)
+
+Sur https://juleseg.github.io/Librairie/, connecté, avec quelques livres scannés dont un « rangé plus tard » :
+
+1. Accueil > **Mes livres** : chaque livre avec sa couverture, son auteur et son emplacement (« Salon > Armoire A > Étagère 2 » en bleu, ou « Sans emplacement »). Compteur « N livres sur N ».
+2. Taper une partie du titre, puis un nom d'auteur sans accent : la liste se filtre à chaque lettre.
+3. Filtre **Emplacement** : choisir une étagère, puis « Sans emplacement ».
+4. Toucher un livre : fiche avec grande couverture. **Déplacer** > choisir une autre étagère : « Déplacé : … », l'emplacement change. **Déplacer** > « Retirer de l'étagère » : « Sans emplacement ».
+5. **Retirer de la librairie** > « Oui, retirer » : retour à la liste, le livre n'y est plus. Le rescanner : il est retrouvé tout de suite (fiche gardée au catalogue).
+6. Passer en EN : textes et noms d'étagères (« Shelf 2 ») en anglais.
+7. Mode avion puis ouvrir Mes livres : message « Pas de connexion » et bouton Réessayer.
+8. **Installer** (Chrome sur Android) : sur l'accueil, bouton « Installer l'appli sur ce téléphone » (ou menu ⋮ > « Installer l'application » / « Ajouter à l'écran d'accueil »). L'icône bleue aux livres apparaît sur l'écran d'accueil et l'appli s'ouvre sans barre d'adresse. Sur ordinateur : icône d'installation dans la barre d'adresse de Chrome. Sur iPhone (Safari) : Partager > « Sur l'écran d'accueil ».
+
+Le bouton n'apparaît pas si l'appli est déjà installée, ou au tout premier chargement le temps que Chrome valide le service worker : recharger la page une fois.
 
 ## 4. Changer la configuration
 

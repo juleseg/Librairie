@@ -51,13 +51,16 @@ Flux « première connexion » : inscription, saisie du code reçu par e-mail, p
 librairie-virtuelle/
 ├─ index.html          version publiée (racine)
 ├─ preview/            version de test : même arborescence que la racine (+ tests/), D-023
-├─ manifest.webmanifest  (prévu, pas encore créé)
+├─ manifest.webmanifest  appli installable (D-031)
+├─ sw.js               service worker « réseau d'abord » (D-031)
+├─ icons/              icônes de l'appli installée
 ├─ css/
 │  └─ app.css
 ├─ js/
 │  ├─ main.js          démarrage, navigation
 │  ├─ config.js        URL de Neon Auth et de la Data API
 │  ├─ i18n.js          chargement des textes
+│  ├─ pwa.js           service worker et bouton « Installer l'appli »
 │  ├─ ui/              un fichier par écran
 │  ├─ data/
 │  │  ├─ repo.js           seule porte d'accès aux données
@@ -73,13 +76,14 @@ librairie-virtuelle/
 │  ├─ domain/
 │  │  ├─ thickness.js      épaisseur estimée
 │  │  ├─ placement.js      premier emplacement libre
-│  │  └─ shelves.js        nombre d'étagères (1 à 30), retrait des dernières étagères vides
-│  └─ ui/scan.js        page Scanner et confirmation
+│  │  ├─ shelves.js        nombre d'étagères (1 à 30), retrait des dernières étagères vides
+│  │  └─ books.js          Mes livres : lignes, recherche, filtre, pages de 50
+│  └─ ui/scan.js        page Scanner et confirmation ; ui/books.js : Mes livres ; ui/cover.js : couverture
 ├─ locales/
 │  ├─ fr.json
 │  └─ en.json
 ├─ vendor/             bibliothèques figées : neon.js, barcode-detector.js, zxing_reader.wasm
-├─ tests/              (dans preview/) tests Node de la logique : node --test preview/tests/domain.test.mjs
+├─ tests/              (dans preview/) tests Node de la logique : node --test preview/tests/*.test.mjs
 ├─ db/
 │  ├─ migrations/      schéma SQL versionné (tables, RLS, GRANT)
 │  └─ tests/           test RLS à deux utilisateurs
