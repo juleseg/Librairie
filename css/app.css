@@ -263,3 +263,9 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .lib .ck { list-style: none; margin: 0; padding: 8px; border-radius: 8px; background: light-dark(#f3f1ec, #2b2b2b); font-size: .9em; display: grid; gap: 4px; }
 .lib .ck .okk { color: light-dark(#1d7a3a, #6fd08c); font-weight: 700; }
 .lib .ck .ko { color: light-dark(#a33, #f08080); }
+
+/* Mot de passe : bouton « œil » dans le champ */
+.pw{position:relative;display:block}
+.pw input{padding-right:52px}
+.pw .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;margin:0;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:8px;box-shadow:none}
+.pw .pw-eye:hover{color:var(--fg)}

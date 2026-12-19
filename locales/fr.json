@@ -342,5 +342,7 @@
   "admin.reopen": "Rouvrir",
   "admin.resolved": "Traité",
   "admin.web": "Web",
-  "admin.saved": "Enregistré."
+  "admin.saved": "Enregistré.",
+  "field.showPassword": "Afficher le mot de passe",
+  "field.hidePassword": "Masquer le mot de passe"
 }

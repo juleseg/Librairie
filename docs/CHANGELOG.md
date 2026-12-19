@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.9.1 — 19 décembre 2026
+
+- Bouton « œil » sur les champs mot de passe (connexion, inscription, nouveau mot de passe) pour afficher ou masquer ce qui est tapé.
+
 ## 0.9.0 — 19 décembre 2026 (catalogues et livres introuvables)
 
 - Recherche d'un ISBN dans **trois catalogues en même temps** : **BnF** (catalogue général, API SRU sans clé ; dépôt légal, donc BD, mangas, petits éditeurs), **Open Library**, **Google Books**. Livre édité en France (978-2, 979-10) : la fiche de la BnF passe en premier ; sinon Open Library, Google Books, puis BnF. Auteurs, pages et couverture manquants sont complétés par les autres catalogues ; la couverture retenue est la première qui se charge vraiment. Notices anciennes : nouvel essai avec l'ISBN à 10 chiffres. Module `js/books/bnf.js`, fusion dans `js/books/sources.js`.
