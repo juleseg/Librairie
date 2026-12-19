@@ -9,11 +9,12 @@ import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { installMode, promptInstall } from '../pwa.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
+import { adminView, adminClick } from './admin.js';
 import { SHELF_COUNT } from '../domain/shelves.js';
 
 let ctx = null;
 export let L = null;                               // librairie ouverte (données)
-export const S = { view: 'house', cabinetId: null, focus: null, reorder: null, q: '', filter: 'all', target: null };
+export const S = { admin: null, view: 'house', cabinetId: null, focus: null, reorder: null, q: '', filter: 'all', target: null };
 
 // ---------- Réglages d'affichage (propres à cet appareil) ----------
 const VIEW_KEY = 'lib-view';
@@ -37,7 +38,7 @@ export function shelfPath(shelfId) {
   return [roomsOn() ? p.room.name : null, p.cabinet.name, t('shelf.name', { n: p.shelf.number })].filter(Boolean).join(' · ');
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ICON = {
+export const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
@@ -116,7 +117,7 @@ export function render() {
   $(tab)?.setAttribute('aria-current', 'page');
   const lm = $('#lm');
   if (S.view !== 'search') lm.innerHTML = '';
-  ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView })[S.view]();
+  ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView, admin: adminView })[S.view]();
   if (S.view !== 'cabinet' && S.view !== 'search') lm.scrollTop = 0;
 }
 
@@ -316,7 +317,7 @@ export function openBook(copyId, confirmDel = false) {
   if (!it) return closeSheet();
   const b = it.book;
   const p = L.place(it.shelfId);
-  const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null].filter(Boolean).join(' · ');
+  const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div></div></div>
     <div class="where">${esc(where(it))}</div>${p ? `<div class="gap">${mini(p.cabinet, it.copyId)}</div>` : ''}
     <div class="row2">${p ? `<button type="button" class="btn" data-see="${it.copyId}">${t('lib.see')}</button>` : ''}
@@ -345,7 +346,13 @@ function openSettings() {
     <div class="col"><button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
     ${mode === 'prompt' ? `<button type="button" class="btn alt wide" id="b-install">${t('install.button')}</button>` : mode === 'ios' ? `<p class="hint">${t('install.ios')}</p>` : ''}
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
+    ${S.admin ? `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>` : ''}
     <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);
+  // Administrateur ? (une seule vérification par session ; le bouton apparaît ensuite)
+  if (S.admin === null) {
+    S.admin = false;
+    repo.amIAdmin().then((yes) => { S.admin = yes; if (yes && $('#b-logout')) $('#b-logout').insertAdjacentHTML('beforebegin', `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>`); }, () => { S.admin = null; });
+  }
 }
 
 let stepN = 4;
@@ -445,6 +452,8 @@ async function onClick(e) {
   if (lpFired) { lpFired = false; e.preventDefault(); return; }
   const d = tg.dataset;
   if (scanClick(tg, e)) return;
+  if (adminClick(tg)) return;
+  if (tg.id === 'b-admin') { closeSheet(); return go('admin'); }
   if (d.go) { closeSheet(); return go(d.go); }
   if (tg.id === 'b-set') return openSettings();
   if (tg.id === 'b-back') { if (history.state?.lib === 'cabinet') history.back(); else go('house'); return; }
@@ -557,7 +566,10 @@ async function onSubmit(e) {
     return busy(btn, async () => {
       try {
         const author = $('#m-author').value.trim();
-        const book = await repo.saveBook({ isbn: $('#m-isbn').value || null, title: $('#m-title').value, authors: author ? [author] : [], source: 'manual' });
+        const isbn = $('#m-isbn').value || null;
+        const book = await repo.saveBook({ isbn, title: $('#m-title').value, authors: author ? [author] : [], source: 'manual' });
+        // Saisi à la main après « introuvable » : signalé d'office, avec le titre tapé (pour la page admin).
+        if (isbn) repo.reportMissing(isbn, [book.title, author].filter(Boolean).join(' — ')).catch(() => {});
         closeSheet();
         await manualDone?.(book);
       } catch (err) { formError(err); }

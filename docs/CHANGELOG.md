@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.9.0 — 19 décembre 2026 (catalogues et livres introuvables)
+
+- Recherche d'un ISBN dans **trois catalogues en même temps** : **BnF** (catalogue général, API SRU sans clé ; dépôt légal, donc BD, mangas, petits éditeurs), **Open Library**, **Google Books**. Livre édité en France (978-2, 979-10) : la fiche de la BnF passe en premier ; sinon Open Library, Google Books, puis BnF. Auteurs, pages et couverture manquants sont complétés par les autres catalogues ; la couverture retenue est la première qui se charge vraiment. Notices anciennes : nouvel essai avec l'ISBN à 10 chiffres. Module `js/books/bnf.js`, fusion dans `js/books/sources.js`.
+- Exemples : Les Profs « En vacances » (9782818909775) et « Gladys, prof d'anglais » (9782818903391), absents d'Open Library et de Google Books, sont trouvés par la BnF avec leur couverture.
+- Provenance affichée sur la fiche d'un livre (« Fiche : BnF », « Open Library », « Google Books », « saisie à la main »). `books.source` accepte `bnf`.
+- **Livre introuvable** : bouton « Signaler l'absence » ; un livre saisi à la main après une recherche sans résultat est signalé d'office avec le titre tapé.
+- **Page d'administration** « Livres introuvables » (Paramètres, visible des seuls administrateurs) : ISBN signalés, nombre de signalements, notes, état dans la base, « Chercher à nouveau » (résultat de chaque catalogue), « Marquer traité », recherche web.
+- Migration `20261219200000_sources_reports.sql` (table `missing_reports`, `private.admins`, fonctions `report_missing`, `am_i_admin`, `missing_report_list`, `resolve_missing_report`), test `db/tests/05_reports.sql`.
+
 ## 0.8.0 — 19 décembre 2026 (refonte de l'ergonomie)
 
 - Nouvelle interface en trois onglets en bas de l'écran : **Ma maison**, **Scanner** (gros bouton central), **Rechercher**. Paramètres derrière la roue crantée (affichage, pièces, bibliothèque, partage, langue, installation, déconnexion). Maquette validée par Jules dans l'artefact « Librairie, nouvelle ergonomie ».
