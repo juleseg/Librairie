@@ -1,21 +1,45 @@
 # Librairie sur le TrueNAS (ou tout serveur avec Docker) : une seule adresse HTTPS pour l'appli,
 # les comptes et les données. Mode d'emploi : docs/TRUENAS.md.
 #
-# TrueNAS : Apps > Discover Apps > ⋮ > Install via YAML, coller ce fichier en remplaçant les ${…}
-# (ou les laisser et poser un fichier .env à côté si on lance « docker compose » à la main).
+# TrueNAS : Applications > Découvrir des applications > ⋮ > Installer via YAML, nom « librairie »,
+# coller ce fichier. Aucun mot de passe interne dans ce fichier : le service « secrets » les tire
+# au sort au premier démarrage et les garde dans /mnt/MainPool/apps/librairie/secrets.
+# Seul secret à saisir à la main (dans « Modifier ») : SMTP_PASS, mot de passe d'application Gmail.
 #
-#   source  copie le dépôt GitHub public (appli + migrations + service de comptes) à chaque démarrage
-#   db      Postgres : la base (dossier ${DATA_DIR}/db sur le pool)
-#   auth    comptes (Better Auth) ; met aussi la base à jour (db/migrations) au démarrage
-#   rest    PostgREST : l'API de données, qui remplace la Data API de Neon
-#   web     Caddy : sert l'appli et relaie /auth et /rest/v1
+#   secrets  crée les mots de passe internes s'ils n'existent pas
+#   source   copie le dépôt GitHub public (appli + migrations + service de comptes) à chaque démarrage
+#   db       Postgres : la base (dossier /mnt/MainPool/apps/librairie/db)
+#   auth     comptes (Better Auth) ; met aussi la base à jour (db/migrations) au démarrage
+#   rest     PostgREST : l'API de données, qui remplace la Data API de Neon
+#   web      Caddy : sert l'appli et relaie /auth et /rest/v1 ; port 8480 du NAS
 #
 # L'adresse publique HTTPS vient du tunnel Cloudflare déjà installé sur le NAS (app cloudflared) :
 # route librairie.nuagepean.fr → http://192.168.1.159:8480 (docs/TRUENAS.md).
 
 name: librairie
 
+x-public-url: &public_url https://librairie.nuagepean.fr
+
 services:
+  secrets:
+    image: alpine:3.22
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        umask 077
+        cd /secrets
+        for f in pg_password authenticator_password auth_secret; do
+          [ -s "$$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$f"
+        done
+        printf 'postgres://authenticator:%s@db:5432/librairie' "$$(cat authenticator_password)" > pgrst_db_uri
+        # Lus par Postgres, PostgREST et le service de comptes (utilisateurs différents).
+        chmod 711 /secrets && chmod 644 /secrets/*
+        echo "secrets prêts"
+    volumes:
+      - /mnt/MainPool/apps/librairie/secrets:/secrets
+
   source:
     image: alpine/git:v2.49.1
     restart: "no"
@@ -35,14 +59,17 @@ services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
+    depends_on:
+      secrets: { condition: service_completed_successfully }
     environment:
       POSTGRES_DB: librairie
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /secrets/pg_password
     # NAS modeste (i3, 8 Go partagés avec d'autres apps) : peu de mémoire et peu de connexions.
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30", "-c", "work_mem=4MB"]
     volumes:
-      - ${DATA_DIR}/db:/var/lib/postgresql
+      - /mnt/MainPool/apps/librairie/db:/var/lib/postgresql
+      - /mnt/MainPool/apps/librairie/secrets:/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d librairie"]
       interval: 5s
@@ -58,28 +85,28 @@ services:
     working_dir: /src/server/auth
     command: ["/bin/sh", "-c", "npm ci --omit=dev --no-audit --no-fund && exec node --max-old-space-size=128 src/server.mjs"]
     environment:
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/librairie
-      PUBLIC_URL: ${PUBLIC_URL}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
+      PUBLIC_URL: *public_url
+      SECRETS_DIR: /secrets
       MIGRATIONS_DIR: /src/db/migrations
       JWKS_FILE: /shared/jwks.json
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT}
-      SMTP_USER: ${SMTP_USER}
-      SMTP_PASS: ${SMTP_PASS}
-      MAIL_FROM: ${MAIL_FROM}
+      # Codes à 6 chiffres par e-mail. SMTP_PASS vide = les codes ne vont que dans le journal de « auth ».
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: "465"
+      SMTP_USER: nuagepean@gmail.com
+      SMTP_PASS: ""
+      MAIL_FROM: "Librairie <nuagepean@gmail.com>"
       # Bascule seulement : adresse Postgres de Neon (copie unique, ignorée si la base contient déjà une librairie).
-      IMPORT_FROM_NEON_URL: ${IMPORT_FROM_NEON_URL}
+      IMPORT_FROM_NEON_URL: ""
     volumes:
       - src:/src
       - shared:/shared
+      - /mnt/MainPool/apps/librairie/secrets:/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/healthz >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 60
-      start_period: 60s
+      start_period: 120s
 
   rest:
     image: postgrest/postgrest:v14.9
@@ -87,14 +114,15 @@ services:
     depends_on:
       auth: { condition: service_healthy }
     environment:
-      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/librairie
+      PGRST_DB_URI: "@/secrets/pgrst_db_uri"
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: anonymous
       PGRST_JWT_SECRET: "@/shared/jwks.json"
-      PGRST_JWT_AUD: ${PUBLIC_URL}
+      PGRST_JWT_AUD: *public_url
       PGRST_SERVER_PORT: "3000"
     volumes:
       - shared:/shared:ro
+      - /mnt/MainPool/apps/librairie/secrets:/secrets:ro
 
   web:
     image: caddy:2-alpine
@@ -109,7 +137,7 @@ services:
     volumes:
       - src:/src:ro
     ports:
-      # Cible du tunnel Cloudflare, et accès direct sur le réseau de la maison : http://<ip-du-nas>:8480/
+      # Cible du tunnel Cloudflare, et accès direct sur le réseau de la maison : http://192.168.1.159:8480/
       - "8480:80"
 
 volumes:

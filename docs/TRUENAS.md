@@ -20,23 +20,26 @@ Le front ne change pas : `js/config.js` prend Neon sur `juleseg.github.io` et le
 
 Mise à jour de l'appli : pousser sur `main`, puis redémarrer l'app sur le TrueNAS (le service `source` recopie le dépôt ; les nouvelles migrations s'appliquent toutes seules).
 
-## Réglages (variables à remplacer dans le YAML)
+## Réglages
 
-| Variable | Exemple | Note |
+Le YAML ne contient aucun mot de passe interne : le service `secrets` les tire au sort au premier démarrage dans `/mnt/MainPool/apps/librairie/secrets` (Postgres, rôle `authenticator` de PostgREST, clé de Better Auth). Les garder : les effacer rend la base inaccessible.
+
+À saisir dans *Modifier* de l'app, service `auth` :
+
+| Variable | Valeur | Note |
 |---|---|---|
-| `DATA_DIR` | `/mnt/MainPool/apps/librairie` | dataset du pool (sauvegardé par les instantanés TrueNAS) |
-| `PUBLIC_URL` | `https://librairie.nuagepean.fr` | sans `/` final |
-| `POSTGRES_PASSWORD`, `AUTHENTICATOR_PASSWORD`, `BETTER_AUTH_SECRET` | 32 caractères au hasard chacun | `openssl rand -hex 32` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | `smtp.gmail.com`, `465`, adresse Gmail, mot de passe d'application | envoi des codes à 6 chiffres ; sans SMTP, les codes ne vont que dans le journal de `auth` |
-| `IMPORT_FROM_NEON_URL` | adresse Postgres de Neon | bascule seulement ; à vider ensuite |
+| `SMTP_PASS` | mot de passe d'application Gmail de `nuagepean@gmail.com` | compte Google > Sécurité > Validation en deux étapes > Mots de passe des applications ; vide = codes seulement dans le journal |
+| `IMPORT_FROM_NEON_URL` | adresse Postgres de Neon (console Neon > *Connect*) | bascule seulement ; à vider ensuite |
+
+`PUBLIC_URL` vaut `https://librairie.nuagepean.fr` (ancre `x-public-url` en tête du YAML).
 
 ## Installation
 
 1. Cloudflare : Zero Trust > Networks > Tunnels > « truenas » > *Public Hostname* > ajouter `librairie.nuagepean.fr` → `HTTP` `192.168.1.159:8480`.
-2. TrueNAS : créer le dataset `MainPool/apps/librairie` (Datasets > Add Dataset), avec le sous-dossier `db`.
-3. Apps > Discover Apps > ⋮ > **Install via YAML** : nom `librairie`, coller `server/compose.yaml` avec les valeurs ci-dessus, *Save*.
+2. TrueNAS : créer le dataset `MainPool/apps/librairie` (Datasets > Add Dataset), avec les sous-dossiers `db` et `secrets`.
+3. Applications > Découvrir des applications > ⋮ > **Installer via YAML** : nom `librairie`, coller `server/compose.yaml`, *Enregistrer*.
 4. Premier démarrage : `auth` crée les tables, applique les migrations et, si `IMPORT_FROM_NEON_URL` est rempli, recopie Neon (comptes avec leurs mots de passe, librairies, rangement, livres, invitations). Journal : Apps > librairie > `auth` > Logs.
-5. Vérifier sur le réseau local `http://<ip-du-nas>:8480/` (l'écran de connexion s'affiche), puis l'adresse publique sur le téléphone.
+5. Vérifier sur le réseau local `http://192.168.1.159:8480/` (l'écran de connexion s'affiche), puis l'adresse publique sur le téléphone.
 
 ## Bascule depuis Neon
 
