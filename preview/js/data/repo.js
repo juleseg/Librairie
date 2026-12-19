@@ -189,6 +189,15 @@ export const repo = {
     touched(await neon.deleteRow(KINDS[kind].table, id));
   }),
 
+  // Livres introuvables : signalement par l'utilisateur, liste et suivi pour l'administrateur.
+  reportMissing: (isbn, note = null) => wrap(async () => { await neon.rpc('report_missing', { p_isbn: isbn, p_note: note }); }),
+  amIAdmin: () => wrap(async () => (await neon.rpc('am_i_admin', {})) === true),
+  missingReports: () => wrap(async () => ((await neon.rpc('missing_report_list', {})) || []).map((r) => ({
+    isbn: r.isbn, reports: Number(r.reports), firstAt: r.first_at, lastAt: r.last_at, notes: r.notes || [],
+    resolved: !!r.resolved, bookTitle: r.book_title, bookSource: r.book_source,
+  }))),
+  resolveMissing: (isbn, resolved = true) => wrap(async () => { await neon.rpc('resolve_missing_report', { p_isbn: isbn, p_resolved: resolved }); }),
+
   // Catalogue commun (books) : lecture par ISBN, ajout (D-014). Les fiches existantes ne sont jamais modifiées.
   findBookByIsbn: (isbn) => wrap(async () => toBook(await neon.selectBookByIsbn(isbn))),
   // Enregistre la fiche si l'ISBN n'est pas encore au catalogue ; renvoie la fiche de la base.
@@ -261,6 +270,6 @@ function cleanBook(d) {
   const pages = Number.isInteger(d?.pages) && d.pages >= 1 && d.pages <= 20000 ? d.pages : null;
   const cover = /^https:\/\//.test(d?.cover_url ?? '') ? d.cover_url : null;
   const authors = (d?.authors || []).map((a) => String(a).trim()).filter(Boolean).slice(0, 20);
-  const source = ['openlibrary', 'googlebooks', 'manual'].includes(d?.source) ? d.source : 'manual';
+  const source = ['bnf', 'openlibrary', 'googlebooks', 'manual'].includes(d?.source) ? d.source : 'manual';
   return { isbn, title, authors, pages, cover_url: cover, source };
 }

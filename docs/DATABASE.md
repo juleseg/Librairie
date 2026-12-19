@@ -150,3 +150,15 @@ psql "$LOCAL_DB" -f db/tests/01_rls_two_users.sql
 **Sur une branche Neon** : créer les comptes `a@test.invalid`, `b@test.invalid`, `c@test.invalid` (console > Auth > Users, ou API), appliquer les migrations, puis lancer `01_rls_two_users.sql`. Les comptes créés par la console ont un e-mail non vérifié : la partie « B accepte l'invitation » est alors ignorée (message `IGNORÉ`). Elle est couverte par le test local.
 
 Particularité : sans JWK (simulation par `request.jwt.claims`), le tout premier `auth.user_id()` d'une connexion neuve appelé sous le rôle `authenticated` renvoie NULL. Le script fait donc un appel d'amorçage en propriétaire. La Data API n'est pas concernée (elle valide le vrai JWT).
+
+
+## Administration (0.9.0)
+
+Les comptes administrateurs (page « Livres introuvables ») sont dans `private.admins`, que l'appli ne peut pas modifier. Pour en ajouter un, avec le propriétaire de la base (sur le NAS : shell du conteneur `db`, `psql -U postgres librairie` ou équivalent) :
+
+```sql
+insert into private.admins (user_id)
+select id from neon_auth."user" where email = '<adresse du compte>';
+```
+
+Catalogues interrogés à chaque scan : BnF (SRU `catalogue.bnf.fr/api/SRU`, CORS ouvert, sans clé), Open Library, Google Books (sans clé, quota limité). Autres catalogues étudiés, non branchés : Sudoc (bibliothèques universitaires, bon complément pour les livres français), ISBNdb (payant), Electre/Dilicom (professionnels, payants), Decitre, Fnac, Amazon (pas d'API ouverte).

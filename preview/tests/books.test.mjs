@@ -66,3 +66,49 @@ test('chargement progressif par 50', () => {
   assert.deepEqual([paginate(many, 100).visible.length, paginate(many, 100).more], [100, 20]);
   assert.deepEqual([paginate(many, 150).visible.length, paginate(many, 150).more], [120, 0]);
 });
+
+// ---- BnF et fusion des catalogues (0.9.0) ----
+import { parseRecord, cleanCreator, isbn10 } from '../js/books/bnf.js';
+
+test('BnF : notice Dublin Core → fiche', () => {
+  const xml = `<srw:record><oai_dc:dc>
+    <dc:identifier>http://catalogue.bnf.fr/ark:/12148/cb427613515</dc:identifier>
+    <dc:title>En vacances / Pica &amp; Erroc ; couleurs, J. Guénard</dc:title>
+    <dc:creator>Pica (1953-....). Auteur du texte</dc:creator>
+    <dc:creator>Erroc (1951-....). Auteur du texte</dc:creator>
+    <dc:creator>Guénard, Jérôme. Coloriste</dc:creator>
+    <dc:publisher>Bamboo éd. (Charnay-lès-Mâcon)</dc:publisher>
+    <dc:format>1 vol. (42 p.) : ill. en coul. ; 30 cm</dc:format>
+    <dc:identifier>ISBN 9782818909775</dc:identifier></oai_dc:dc></srw:record>`;
+  const b = parseRecord(xml);
+  assert.equal(b.title, 'En vacances');
+  assert.deepEqual(b.authors, ['Pica', 'Erroc']);
+  assert.equal(b.pages, 42);
+  assert.equal(b.publisher, 'Bamboo éd.');
+  assert.equal(b.source, 'bnf');
+  assert.match(b.cover_url, /^https:\/\/catalogue\.bnf\.fr\/couverture\?.*cb427613515/);
+});
+
+test('BnF : titre sans « / », auteurs inversés, ISBN-10', () => {
+  const b = parseRecord('<dc:title>La révélation. Chapitre 1 ([Coffret collector]) Alex Alice, scénario, storyboard... ; Xavier Dorison, concept original</dc:title><dc:format>1 volume/191 pages</dc:format>');
+  assert.equal(b.title, 'La révélation. Chapitre 1 ([Coffret collector])');
+  assert.equal(b.pages, 191);
+  assert.equal(cleanCreator('Camus, Albert (1913-1960). Auteur du texte / Autrice du texte'), 'Albert Camus');
+  assert.equal(cleanCreator('Oda, Eiichirō (1975-....). Auteur du texte. Illustrateur'), 'Eiichirō Oda');
+  assert.equal(isbn10('9782070360024'), '2070360024');
+  assert.equal(isbn10('9791032705384'), null);
+  assert.equal(parseRecord('<dc:creator>x</dc:creator>'), null);
+});
+
+import { merge, order } from '../js/books/sources.js';
+test('Fusion : BnF en premier pour un livre français, compléments des autres', async () => {
+  assert.deepEqual(order('9782818909775'), ['bnf', 'openlibrary', 'googlebooks']);
+  assert.deepEqual(order('9780141036144'), ['openlibrary', 'googlebooks', 'bnf']);
+  const b = await merge('9782818909775', {
+    bnf: { title: 'En vacances', authors: [], pages: null, cover_url: null, source: 'bnf' },
+    openlibrary: null,
+    googlebooks: { title: 'Les profs - tome 17', authors: ['Erroc'], pages: 48, cover_url: 'https://books.google.com/x', source: 'googlebooks' },
+  });
+  assert.deepEqual(b, { title: 'En vacances', authors: ['Erroc'], pages: 48, cover_url: 'https://books.google.com/x', source: 'bnf', isbn: '9782818909775' });
+  assert.equal(await merge('9782818909775', { bnf: null }), null);
+});

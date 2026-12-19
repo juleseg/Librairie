@@ -126,7 +126,8 @@ function resultCard() {
   if (r.kind === 'notfound') {
     const why = r.code ? errText(r.code === 'network' ? 'network_lookup' : `${r.code}_lookup`) : t('lib.notFound', { isbn: r.isbn });
     return `<div class="res"><div class="full"><b>${esc(t('lib.notFound.title'))}</b><span class="hint">${esc(why)}</span>
-      <button type="button" class="btn" data-manual="${esc(r.isbn)}">${t('scan.manualTitle')}</button></div></div>`;
+      <div class="row2"><button type="button" class="btn" data-manual="${esc(r.isbn)}">${t('scan.manualTitle')}</button>
+      ${r.reported ? `<span class="pill ok">${t('lib.reported')}</span>` : `<button type="button" class="btn alt" data-report="${esc(r.isbn)}">${t('lib.report')}</button>`}</div></div></div>`;
   }
   const it = L.item(r.copyId);
   if (!it) return '';
@@ -170,6 +171,14 @@ export function scanClick(tg) {
   }
   if (tg.id === 'b-noisbn') { openManual(null, addBook); return true; }
   if (d.manual) { openManual(d.manual, addBook); return true; }
+  if (d.report) {
+    tg.disabled = true;
+    repo.reportMissing(d.report).then(() => {
+      if (result?.kind === 'notfound' && result.isbn === d.report) showResult({ ...result, reported: true });
+      toast(t('lib.reported.toast'));
+    }, (err) => { tg.disabled = false; toastError(err); });
+    return true;
+  }
   if (d.undoadd) {
     const it = L.item(d.undoadd);
     L.remove(d.undoadd).then(() => { result = null; if (S.view === 'scan') showResult(null); toast(t('lib.addUndone', { title: it.book.title })); }, toastError);
