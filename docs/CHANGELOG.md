@@ -2,7 +2,7 @@
 
 ## 0.7.0 — 19 décembre 2026 (passage sur le TrueNAS, préparé)
 
-- Nouveau dossier `server/` : tout l'hébergement sur le NAS en un seul fichier `compose.yaml` (Postgres, PostgREST, comptes Better Auth, relais Caddy, tunnel Tailscale Funnel). Mode d'emploi : `docs/TRUENAS.md` (D-037).
+- Nouveau dossier `server/` : tout l'hébergement sur le NAS en un seul fichier `compose.yaml` (Postgres, PostgREST, comptes Better Auth, relais Caddy ; adresse https://librairie.nuagepean.fr par le tunnel Cloudflare du NAS). Mode d'emploi : `docs/TRUENAS.md` (D-037).
 - `server/auth` : service de comptes compatible Neon Auth (mêmes routes, code à 6 chiffres par e-mail, JWT RS256 lu par PostgREST) ; applique `db/migrations/` au démarrage ; copie unique depuis Neon, mots de passe compris.
 - Front : `js/config.js` choisit Neon sur `juleseg.github.io` et le serveur ailleurs ; le service worker ne met jamais `/auth` ni `/rest` en cache (cache `librairie-v4`). Aucun autre fichier de l'appli ne change.
 - Essai complet en local (compte, code, rangement, livre, Mes livres, invitation, session, mot de passe oublié, import). Aucune migration de base. Neon reste la base en service tant que le NAS n'est pas validé.

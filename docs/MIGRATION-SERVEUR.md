@@ -1,6 +1,6 @@
 # Passer sur le serveur dédié — procédure pas à pas
 
-> Depuis le 19 décembre 2026, la version prête à l'emploi pour le TrueNAS est dans `docs/TRUENAS.md` et `server/` (tunnel Tailscale au lieu de Cloudflare, mots de passe repris sans réinitialisation). Ce document reste la référence générale.
+> Depuis le 19 décembre 2026, la version prête à l'emploi pour le TrueNAS est dans `docs/TRUENAS.md` et `server/` (mots de passe repris sans réinitialisation). Ce document reste la référence générale.
 
 Cible retenue (`MIGRATION.md` § 1, option A) : **Postgres + PostgREST + Better Auth** sur le serveur, derrière un tunnel HTTPS. Le front ne change que dans `js/config.js` et `js/data/neon-repo.js`. Compter une demi-journée, puis une semaine de fonctionnement en parallèle avant de couper Neon.
 

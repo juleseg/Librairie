@@ -1,6 +1,8 @@
 # La Librairie sur le TrueNAS
 
-Tout tourne sur le NAS : l'appli, les comptes et la base. Une seule adresse HTTPS publique, fournie par Tailscale Funnel (gratuit, sans nom de domaine ni port ouvert sur la box). Remplace `MIGRATION-SERVEUR.md` (même cible, version prête à l'emploi).
+Tout tourne sur le NAS : l'appli, les comptes et la base. Une seule adresse HTTPS publique, **https://librairie.nuagepean.fr**, fournie par le tunnel Cloudflare « truenas » déjà en place (app cloudflared du NAS, comme pour Vocab). Version prête à l'emploi de `MIGRATION-SERVEUR.md`.
+
+Le NAS (i3-530, 8 Go) fait aussi tourner Vocab : Postgres est réglé petit (64 Mo de cache, 30 connexions) et le service de comptes limité à 128 Mo.
 
 ## Ce qui tourne (`server/compose.yaml`)
 
@@ -10,8 +12,9 @@ Tout tourne sur le NAS : l'appli, les comptes et la base. Une seule adresse HTTP
 | `db` | `postgres:18-alpine` | la base, dans `${DATA_DIR}/db` sur le pool |
 | `auth` | `node:22-alpine` + `server/auth/` | comptes (Better Auth, comme Neon Auth) ; applique `db/migrations/` au démarrage |
 | `rest` | `postgrest/postgrest` | API de données (comme la Data API de Neon), protégée par la RLS |
-| `web` | `caddy:2-alpine` | sert l'appli, relaie `/auth/*` et `/rest/v1/*` ; port 8480 sur le réseau local |
-| `tunnel` | `tailscale/tailscale` | publie `https://librairie.<tailnet>.ts.net` |
+| `web` | `caddy:2-alpine` | sert l'appli, relaie `/auth/*` et `/rest/v1/*` ; port 8480 du NAS, cible du tunnel |
+
+Aucun autre port n'est publié : Postgres, PostgREST et le service de comptes ne sont joignables qu'entre conteneurs (pas de conflit avec la pile de Vocab).
 
 Le front ne change pas : `js/config.js` prend Neon sur `juleseg.github.io` et le serveur partout ailleurs. Le SDK de `vendor/neon.js` parle à Better Auth comme à Neon Auth (mêmes routes, JWT dans l'en-tête `set-auth-jwt`).
 
@@ -21,17 +24,16 @@ Mise à jour de l'appli : pousser sur `main`, puis redémarrer l'app sur le True
 
 | Variable | Exemple | Note |
 |---|---|---|
-| `DATA_DIR` | `/mnt/tank/apps/librairie` | dataset du pool (sauvegardé par les instantanés TrueNAS) |
-| `PUBLIC_URL` | `https://librairie.tail1234.ts.net` | adresse donnée par Tailscale, sans `/` final |
+| `DATA_DIR` | `/mnt/MainPool/apps/librairie` | dataset du pool (sauvegardé par les instantanés TrueNAS) |
+| `PUBLIC_URL` | `https://librairie.nuagepean.fr` | sans `/` final |
 | `POSTGRES_PASSWORD`, `AUTHENTICATOR_PASSWORD`, `BETTER_AUTH_SECRET` | 32 caractères au hasard chacun | `openssl rand -hex 32` |
-| `TS_AUTHKEY` | `tskey-auth-…` | clé Tailscale (Settings > Keys), réutilisable non, éphémère non |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | `smtp.gmail.com`, `465`, adresse Gmail, mot de passe d'application | envoi des codes à 6 chiffres ; sans SMTP, les codes ne vont que dans le journal de `auth` |
 | `IMPORT_FROM_NEON_URL` | adresse Postgres de Neon | bascule seulement ; à vider ensuite |
 
 ## Installation
 
-1. Tailscale : créer un compte (gratuit), activer **MagicDNS** et **HTTPS** (DNS > HTTPS Certificates), autoriser **Funnel** dans la politique d'accès (`nodeAttrs` avec `funnel`), puis créer une clé d'authentification.
-2. TrueNAS : créer le dataset `DATA_DIR` (Datasets > Add Dataset), avec ses sous-dossiers `db` et `tailscale`.
+1. Cloudflare : Zero Trust > Networks > Tunnels > « truenas » > *Public Hostname* > ajouter `librairie.nuagepean.fr` → `HTTP` `192.168.1.159:8480`.
+2. TrueNAS : créer le dataset `MainPool/apps/librairie` (Datasets > Add Dataset), avec le sous-dossier `db`.
 3. Apps > Discover Apps > ⋮ > **Install via YAML** : nom `librairie`, coller `server/compose.yaml` avec les valeurs ci-dessus, *Save*.
 4. Premier démarrage : `auth` crée les tables, applique les migrations et, si `IMPORT_FROM_NEON_URL` est rempli, recopie Neon (comptes avec leurs mots de passe, librairies, rangement, livres, invitations). Journal : Apps > librairie > `auth` > Logs.
 5. Vérifier sur le réseau local `http://<ip-du-nas>:8480/` (l'écran de connexion s'affiche), puis l'adresse publique sur le téléphone.

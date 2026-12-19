@@ -9,7 +9,9 @@
 #   auth    comptes (Better Auth) ; met aussi la base à jour (db/migrations) au démarrage
 #   rest    PostgREST : l'API de données, qui remplace la Data API de Neon
 #   web     Caddy : sert l'appli et relaie /auth et /rest/v1
-#   tunnel  Tailscale Funnel : publie https://librairie.<ton-tailnet>.ts.net sans ouvrir de port sur la box
+#
+# L'adresse publique HTTPS vient du tunnel Cloudflare déjà installé sur le NAS (app cloudflared) :
+# route librairie.nuagepean.fr → http://192.168.1.159:8480 (docs/TRUENAS.md).
 
 name: librairie
 
@@ -37,6 +39,8 @@ services:
       POSTGRES_DB: librairie
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # NAS modeste (i3, 8 Go partagés avec d'autres apps) : peu de mémoire et peu de connexions.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30", "-c", "work_mem=4MB"]
     volumes:
       - ${DATA_DIR}/db:/var/lib/postgresql
     healthcheck:
@@ -52,7 +56,7 @@ services:
       source: { condition: service_completed_successfully }
       db: { condition: service_healthy }
     working_dir: /src/server/auth
-    command: ["/bin/sh", "-c", "npm ci --omit=dev --no-audit --no-fund && exec node src/server.mjs"]
+    command: ["/bin/sh", "-c", "npm ci --omit=dev --no-audit --no-fund && exec node --max-old-space-size=128 src/server.mjs"]
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/librairie
       PUBLIC_URL: ${PUBLIC_URL}
@@ -105,25 +109,8 @@ services:
     volumes:
       - src:/src:ro
     ports:
-      # Accès sur le réseau de la maison (vérification) : http://<ip-du-nas>:8480/
+      # Cible du tunnel Cloudflare, et accès direct sur le réseau de la maison : http://<ip-du-nas>:8480/
       - "8480:80"
-
-  tunnel:
-    image: tailscale/tailscale:v1.98.10
-    restart: unless-stopped
-    hostname: librairie
-    depends_on:
-      web: { condition: service_started }
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY}
-      TS_HOSTNAME: librairie
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_USERSPACE: "true"
-      TS_SERVE_CONFIG: /config/serve.json
-    volumes:
-      - ${DATA_DIR}/tailscale:/var/lib/tailscale
-      - src:/config-src:ro
-    entrypoint: ["/bin/sh", "-c", "mkdir -p /config && cp /config-src/server/tailscale-serve.json /config/serve.json && exec /usr/local/bin/containerboot"]
 
 volumes:
   src:

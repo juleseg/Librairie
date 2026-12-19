@@ -196,7 +196,7 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Conséquence : les prochaines étapes se choisissent dans `ROADMAP.md`.
 
 ### D-037 — Hébergement sur le TrueNAS de Jules
-- Décision : tout sur le NAS (appli, comptes, base) derrière une seule adresse HTTPS Tailscale Funnel ; Better Auth configuré comme Neon Auth pour garder `vendor/neon.js` et `neon-repo.js` tels quels ; schéma des comptes `neon_auth` conservé ; migrations appliquées au démarrage par le service de comptes ; dépôt recopié depuis GitHub à chaque démarrage.
+- Décision : tout sur le NAS (appli, comptes, base) derrière une seule adresse HTTPS, https://librairie.nuagepean.fr, publiée par le tunnel Cloudflare déjà utilisé pour Vocab ; Better Auth configuré comme Neon Auth pour garder `vendor/neon.js` et `neon-repo.js` tels quels ; schéma des comptes `neon_auth` conservé ; migrations appliquées au démarrage par le service de comptes ; dépôt recopié depuis GitHub à chaque démarrage.
 - Conséquence : le front choisit son backend selon l'adresse (GitHub Pages → Neon, sinon le serveur) ; les deux tournent en parallèle pendant l'essai, puis Neon est supprimé après une semaine.
 
 ## Propositions à valider
