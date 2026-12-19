@@ -8,7 +8,22 @@ const setPending = (v) => { try { sessionStorage.setItem(PENDING, v); } catch { 
 
 const msgBox = '<div id="msg" class="msg" role="alert" hidden></div>';
 const emailField = (v = '') => `<label>${t('field.email')}<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" required value="${esc(v)}"></label>`;
-const passField = (label, auto) => `<label>${label}<input name="password" type="password" autocomplete="${auto}" minlength="8" required></label>`;
+// Champ mot de passe avec bouton « œil » pour l'afficher ou le masquer.
+const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="M3 3l18 18"/></svg>';
+const passField = (label, auto) => `<label>${label}<span class="pw"><input name="password" type="password" autocomplete="${auto}" autocapitalize="none" spellcheck="false" minlength="8" required><button type="button" class="pw-eye" aria-label="${esc(t('field.showPassword'))}" aria-pressed="false">${EYE}</button></span></label>`;
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('.pw-eye');
+  if (!b) return;
+  ev.preventDefault();
+  const input = b.parentElement.querySelector('input');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', String(show));
+  b.setAttribute('aria-label', t(show ? 'field.hidePassword' : 'field.showPassword'));
+  b.innerHTML = show ? EYE_OFF : EYE;
+  input.focus({ preventScroll: true });
+});
 const codeField = () => `<label>${t('field.code')}<input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>`;
 const isCode = (c) => /^\d{6}$/.test(c);
 // Lien d'invitation ouvert avant la connexion (étape 8) : on le rappelle sur l'écran de connexion.
