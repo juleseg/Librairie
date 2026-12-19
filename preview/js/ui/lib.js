@@ -1,0 +1,645 @@
+// Interface principale (refonte décembre 2026) : Ma maison (meubles), un meuble (étagères visuelles),
+// Scanner (caméra en continu) et Rechercher. Barre d'onglets en bas, fiches en panneau qui monte du bas.
+// Données : js/data/library.js (en mémoire) qui écrit par js/data/repo.js.
+import { repo } from '../data/repo.js';
+import { t, getLang, setLang } from '../i18n.js';
+import { app, esc } from './dom.js';
+import { cover, spineStyle, colorFor, hash, setCoverLookup } from './cover.js';
+import { createLibrary } from '../data/library.js';
+import { normalize } from '../domain/books.js';
+import { installMode, promptInstall } from '../pwa.js';
+import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
+import { SHELF_COUNT } from '../domain/shelves.js';
+
+let ctx = null;
+export let L = null;                               // librairie ouverte (données)
+export const S = { view: 'house', cabinetId: null, focus: null, reorder: null, q: '', filter: 'all', target: null };
+
+// ---------- Réglages d'affichage (propres à cet appareil) ----------
+const VIEW_KEY = 'lib-view';
+export const prefs = (() => { try { return { mode: 'cover', captions: true, rooms: null, ...JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') }; } catch { return { mode: 'cover', captions: true, rooms: null }; } })();
+const savePrefs = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(prefs)); } catch { /* stockage indisponible */ } };
+// Pièces : masquées tant qu'il n'y en a qu'une, sauf si l'utilisateur a choisi.
+export const roomsOn = () => (prefs.rooms ?? (L?.rooms.length > 1));
+
+// ---------- Petits outils ----------
+const $ = (sel) => document.querySelector(sel);
+export const errText = (code) => { const k = `err.${code}`; const s = t(k); return s !== k ? s : t('err.unknown'); };
+export const authorsText = (b) => (b.authors?.length ? b.authors.join(', ') : t('scan.unknownAuthor'));
+export function where(it) {
+  const p = it?.shelfId ? L.place(it.shelfId) : null;
+  if (!p) return t('lib.later');
+  return shelfPath(p.shelf.id);
+}
+export function shelfPath(shelfId) {
+  const p = L.place(shelfId);
+  if (!p) return '';
+  return [roomsOn() ? p.room.name : null, p.cabinet.name, t('shelf.name', { n: p.shelf.number })].filter(Boolean).join(' · ');
+}
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON = {
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  house: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5h5v15M9 20V8h5v12M14 20l3-14 4 1-3 13"/><path d="M2 20h20"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M13.5 9v6M16 9v6"/></svg>',
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+
+// Mini dessin d'un meuble : une ligne par étagère, une barre par livre. hi = copyId à montrer.
+export function mini(cabinet, hi = null, pick = false) {
+  const rows = cabinet.shelves.map((s) => {
+    const list = L.onShelf(s.id);
+    const hiRow = hi && list.some((i) => i.copyId === hi);
+    const bars = list.slice(0, 40).map((i) => `<i class="${i.copyId === hi ? 'hi' : ''}" style="height:${60 + (hash(i.book.title) % 40)}%;background:${colorFor(i.book.title)}"></i>`).join('');
+    const label = esc(shelfPath(s.id));
+    return pick
+      ? `<button type="button" class="r" data-pick="${s.id}" aria-label="${label}"><b>${s.number}</b>${bars}</button>`
+      : `<div class="r${hiRow ? ' hi' : ''}">${bars}</div>`;
+  }).join('');
+  return `<div class="mini${pick ? ' pick' : ''}">${rows}</div>`;
+}
+
+// ---------- Point d'entrée ----------
+export async function renderLib(c, lib, opts = {}) {
+  ctx = c;
+  if (!L || L.lib.id !== lib.id || opts.reload) {
+    document.body.classList.add('in');
+    app().innerHTML = `<p class="loading">${t('common.loading')}</p>`;
+    L = createLibrary(lib);
+    try { await L.load(); } catch (e) {
+      L = null;
+      app().innerHTML = `<div class="msg error" role="alert">${esc(errText(e.code))}</div>
+        <div class="stack"><button id="retry">${t('common.retry')}</button>
+        <button class="secondary" id="out">${t('home.logout')}</button></div>`;
+      app().querySelector('#retry').onclick = () => renderLib(c, lib, { reload: true });
+      app().querySelector('#out').onclick = logout;
+      return;
+    }
+    setCoverLookup((id) => L?.items.find((i) => i.book.id === id)?.book || null);
+    S.view = opts.view || 'house'; S.target = null; S.reorder = null;
+  }
+  mount();
+}
+
+function mount() {
+  document.body.classList.add('in');
+  app().innerHTML = `<div class="lib" id="lib">
+    <header class="lh" id="lh"></header>
+    <div class="lm" id="lm"></div>
+    <nav class="ln" aria-label="${esc(t('lib.nav'))}">
+      <button type="button" id="n-house" data-go="house">${ICON.house}<span>${t('lib.tab.house')}</span></button>
+      <button type="button" id="n-scan" class="scanbtn" data-go="scan" aria-label="${esc(t('lib.tab.scan'))}">${ICON.scan}</button>
+      <button type="button" id="n-search" data-go="search">${ICON.search}<span>${t('lib.tab.search')}</span></button>
+    </nav>
+    <div class="veil" id="veil"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>
+    <div class="toast" id="toast" role="status"><span></span><button type="button" id="t-undo">${t('lib.undo')}</button></div>
+  </div>`;
+  const root = $('#lib');
+  root.addEventListener('click', onClick);
+  root.addEventListener('submit', onSubmit);
+  root.addEventListener('input', onInput);
+  root.addEventListener('change', onChange);
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('contextmenu', (e) => { if (e.target.closest('.bk,.spine,.reo')) e.preventDefault(); });
+  render();
+  if (ctx.flash) { toast(ctx.flash); ctx.flash = null; }
+}
+
+export function render() {
+  if (!$('#lib')) return;
+  if (S.view !== 'scan') stopScan();
+  document.querySelectorAll('.ln [data-go]').forEach((b) => b.removeAttribute('aria-current'));
+  const tab = { house: '#n-house', cabinet: '#n-house', scan: '#n-scan', search: '#n-search' }[S.view];
+  $(tab)?.setAttribute('aria-current', 'page');
+  const lm = $('#lm');
+  if (S.view !== 'search') lm.innerHTML = '';
+  ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView })[S.view]();
+  if (S.view !== 'cabinet' && S.view !== 'search') lm.scrollTop = 0;
+}
+
+// Les vues « meuble » et les panneaux s'empilent dans l'historique : le bouton Retour du téléphone les ferme.
+export function go(view, extra = {}) {
+  const deeper = view === 'cabinet' && S.view !== 'cabinet';
+  Object.assign(S, { view, reorder: null }, extra);
+  if (deeper) history.pushState({ lib: 'cabinet' }, '');
+  if (view === 'search') $('#lm').innerHTML = '';
+  render();
+}
+// Bouton Retour du téléphone : ferme le panneau ouvert, sinon revient de la vue « meuble » à la maison.
+window.addEventListener('popstate', () => {
+  if (!$('#lib')) return;
+  if ($('#sheet').classList.contains('open')) {
+    closeSheet();
+    if (S.view === 'cabinet') history.pushState({ lib: 'cabinet' }, '');
+    return;
+  }
+  if (S.view === 'cabinet') { S.view = 'house'; S.reorder = null; render(); }
+});
+
+// ---------- Ma maison ----------
+function houseView() {
+  const title = L.lib.isPersonal || L.lib.isPersonal === undefined ? t('lib.house') : L.lib.name;
+  $('#lh').innerHTML = `<h1>${esc(title)}<span class="sub">${esc(t(L.items.length === 1 ? 'lib.count.one' : 'lib.count.other', { n: L.items.length }))}</span></h1>
+    <button type="button" class="ib" id="b-set" aria-label="${esc(t('lib.settings'))}">${ICON.gear}</button>`;
+  const un = L.unplaced();
+  const later = un.length ? `<section class="later"><div class="hd"><span>${t('lib.later')}</span><span class="hint">${un.length}</span></div>
+    <div class="strip">${un.map((i) => `<button type="button" data-open="${i.copyId}" aria-label="${esc(i.book.title)}">${cover(i.book, 'sm')}</button>`).join('')}</div></section>` : '';
+  const card = (c) => `<button type="button" class="card" data-cabinet="${c.id}">${mini(c)}<b>${esc(c.name)}</b>
+    <i>${esc(t(L.inCabinet(c.id) === 1 ? 'lib.count.one' : 'lib.count.other', { n: L.inCabinet(c.id) }))} · ${esc(t(c.shelves.length === 1 ? 'structure.count.shelves.one' : 'structure.count.shelves.other', { n: c.shelves.length }))}</i></button>`;
+  const add = `<button type="button" class="card add" id="b-add">+ ${t('lib.cabinet')}</button>`;
+  let body;
+  if (!L.cabinets().length) {
+    body = `<div class="welcome"><div class="shelfart" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h2>${t('lib.empty.title')}</h2><p>${t('lib.empty.help')}</p>
+      <button type="button" class="btn" id="b-add">${t('lib.addCabinet')}</button></div>`;
+  } else if (roomsOn()) {
+    body = L.rooms.map((r, n) => `<div class="room">${esc(r.name)}</div><div class="cards">${r.cabinets.map(card).join('')}${n === L.rooms.length - 1 ? add : ''}</div>`).join('');
+  } else {
+    body = `<div class="cards">${L.cabinets().map(card).join('')}${add}</div>`;
+  }
+  $('#lm').innerHTML = `<div id="invites"></div>${later}${body}`;
+  showInvitations();
+}
+
+async function showInvitations() {
+  let list = [];
+  try { list = await repo.myInvitations(); } catch { return; }
+  const box = $('#invites');
+  if (!box || !list.length) return;
+  box.innerHTML = list.map((i) => `<div class="invite"><span>${esc(t('home.invited', { owner: i.ownerName, name: i.libraryName }))}</span>
+    <button type="button" class="btn alt" data-invite="${esc(i.token)}">${t('home.seeInvite')}</button></div>`).join('');
+}
+
+// ---------- Un meuble ----------
+const SLOT = 60;   // largeur d'un livre vu sur la tranche (px)
+function book3d(it) {
+  const b = it.book;
+  const sp = `<span>${esc(b.title)}</span>`;
+  return `<button type="button" class="bk${S.focus === it.copyId ? ' focus' : ''}" data-copy="${it.copyId}" aria-label="${esc(`${b.title}, ${authorsText(b)}`)}">
+    <div class="b3"><div class="fr">${cover(b, 'md')}</div>
+    <div class="sp l" data-spine="${b.id}" style="${spineStyle(b)}">${sp}</div><div class="sp r" data-spine="${b.id}" style="${spineStyle(b)}">${sp}</div></div></button>`;
+}
+function spineBtn(it) {
+  const b = it.book;
+  const w = Math.max(18, Math.min(46, Math.round((b.pages || 250) / 22) + 12));
+  const h = 128 + (hash(b.title) % 34);
+  return `<button type="button" class="spine${S.focus === it.copyId ? ' focus' : ''}" data-copy="${it.copyId}" style="width:${w}px;height:${h}px;background:${colorFor(b.title)}" aria-label="${esc(`${b.title}, ${authorsText(b)}`)}"><span>${esc(b.title)}</span></button>`;
+}
+const reoItems = (list) => list.map((i) => `<div class="ri" data-rid="${i.copyId}">${cover(i.book, 'sm')}</div>`).join('');
+
+function cabinetView() {
+  const c = L.cabinet(S.cabinetId);
+  if (!c) { S.view = 'house'; return houseView(); }
+  const room = L.room(c.roomId);
+  $('#lh').innerHTML = `<button type="button" class="ib" id="b-back" aria-label="${esc(t('lib.back'))}">${ICON.back}</button>
+    <h1>${esc(c.name)}${roomsOn() && room ? `<span class="sub">${esc(room.name)}</span>` : ''}</h1>
+    <button type="button" class="ib" id="b-edit" aria-label="${esc(t('lib.editCabinet'))}">${ICON.more}</button>`;
+  let h = '<div class="wall">';
+  for (const s of c.shelves) {
+    const list = L.onShelf(s.id);
+    let inner;
+    if (S.reorder === s.id) {
+      inner = `<div class="reobar"><span class="hint">${t('lib.reorder.help')}</span><button type="button" class="btn" id="b-done">${t('lib.done')}</button></div>
+        <div class="reo" id="reo" data-shelf="${s.id}">${reoItems(list)}</div>`;
+    } else if (!list.length) {
+      inner = `<button type="button" class="emptyshelf" data-fill="${s.id}">${t('lib.emptyShelf')}</button>`;
+    } else if (prefs.mode === 'spine') {
+      inner = `<div class="flat">${list.map(spineBtn).join('')}</div>`;
+    } else {
+      inner = `<div class="flow">${list.map(book3d).join('')}</div>`;
+    }
+    const cap = prefs.captions && prefs.mode === 'cover' && list.length && S.reorder !== s.id ? '<div class="cap"></div>' : '';
+    h += `<section class="shelf" aria-label="${esc(t('shelf.name', { n: s.number }))}"><span class="num">${s.number}</span>${inner}<div class="plank"></div>${cap}</section>`;
+  }
+  $('#lm').innerHTML = `${h}</div><p class="hint center">${t('lib.reorder.tip')}</p>`;
+  document.querySelectorAll('.flow').forEach((f) => {
+    f.addEventListener('scroll', () => requestAnimationFrame(() => flow(f)), { passive: true });
+    flow(f);
+  });
+  if (S.focus) {
+    const el = document.querySelector(`[data-copy="${CSS.escape(S.focus)}"]`);
+    if (el) {
+      el.closest('.shelf').scrollIntoView({ block: 'center' });
+      const row = el.parentElement;
+      row.scrollLeft = el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2;
+      if (row.classList.contains('flow')) flow(row);
+    }
+    const id = S.focus;
+    setTimeout(() => { if (S.focus === id) S.focus = null; document.querySelectorAll('.focus').forEach((e) => e.classList.remove('focus')); }, 2600);
+  }
+}
+
+// Effet « carrousel » : le livre du milieu de face, les autres tournés pour montrer leur tranche.
+function flow(row) {
+  const r = row.getBoundingClientRect();
+  const mid = r.left + r.width / 2;
+  let best = null; let bd = Infinity;
+  for (const el of row.children) {
+    const br = el.getBoundingClientRect();
+    const d = (br.left + br.width / 2 - mid) / SLOT;
+    const k = Math.max(-1, Math.min(1, d));
+    const ad = Math.abs(d);
+    el.firstElementChild.style.transform = `perspective(700px) translateX(${k * 28}px) rotateY(${k * 74}deg) scale(${1 - Math.min(ad, 1) * 0.08})`;
+    el.style.zIndex = String(1000 - Math.round(ad * 10));
+    el.dataset.d = d.toFixed(2);
+    if (ad < bd) { bd = ad; best = el; }
+  }
+  const cap = row.parentElement.querySelector('.cap');
+  const it = best && L.item(best.dataset.copy);
+  if (cap && it) cap.innerHTML = `<b>${esc(it.book.title)}</b><i>${esc(authorsText(it.book))}</i>`;
+}
+window.addEventListener('resize', () => document.querySelectorAll('.flow').forEach(flow));
+
+// ---------- Rechercher ----------
+function searchView() {
+  if (!$('#q')) {
+    $('#lh').innerHTML = `<h1>${t('lib.tab.search')}</h1>`;
+    $('#lm').innerHTML = `<div class="search">${ICON.search}<input id="q" type="search" autocomplete="off" placeholder="${esc(t('lib.search.ph'))}" aria-label="${esc(t('lib.search.ph'))}" value="${esc(S.q)}"></div>
+      <div class="tabs" id="tabs"></div><div id="list"></div>`;
+  }
+  const filters = [['all', t('lib.filter.all')], ['later', t('lib.later')], ...L.cabinets().map((c) => [c.id, c.name])];
+  if (!filters.some(([k]) => k === S.filter)) S.filter = 'all';
+  $('#tabs').innerHTML = filters.map(([k, l]) => `<button type="button" data-f="${esc(k)}" aria-pressed="${S.filter === k}">${esc(l)}</button>`).join('');
+  const q = normalize(S.q);
+  const inCab = (it, cid) => L.place(it.shelfId)?.cabinet.id === cid;
+  const list = L.items.filter((it) => (!q || normalize(`${it.book.title} ${authorsText(it.book)} ${it.book.isbn ?? ''}`).includes(q))
+    && (S.filter === 'all' || (S.filter === 'later' ? !L.place(it.shelfId) : inCab(it, S.filter))));
+  const groups = new Map();
+  for (const it of list) {
+    const a = it.book.authors?.[0] || t('scan.unknownAuthor');
+    if (!groups.has(a)) groups.set(a, []);
+    groups.get(a).push(it);
+  }
+  const coll = new Intl.Collator(getLang(), { sensitivity: 'base' });
+  const last = (a) => a.trim().split(/\s+/).slice(-1)[0];
+  const keys = [...groups.keys()].sort((x, y) => coll.compare(last(x), last(y)) || coll.compare(x, y));
+  for (const k of keys) groups.get(k).sort((x, y) => coll.compare(x.book.title, y.book.title));
+  $('#list').innerHTML = keys.length
+    ? keys.map((a) => `<div class="au-h">${esc(a)}<i>${groups.get(a).length}</i></div>${groups.get(a).map((it) => `<button type="button" class="li" data-open="${it.copyId}">
+        <div class="c">${cover(it.book, 'sm')}</div><div><b>${esc(it.book.title)}</b><i>${esc(where(it))}</i></div></button>`).join('')}`).join('')
+    : `<p class="hint pad">${t(L.items.length ? 'lib.search.none' : 'lib.search.empty')}</p>`;
+}
+
+// ---------- Panneaux ----------
+export function openSheet(html) {
+  const sh = $('#sheet');
+  const wasOpen = sh.classList.contains('open');
+  sh.innerHTML = `<div class="grab"></div>${html}`;
+  sh.classList.add('open');
+  $('#veil').classList.add('open');
+  sh.scrollTop = 0;
+  if (!wasOpen) sh.focus({ preventScroll: true });
+}
+export function closeSheet() {
+  const sh = $('#sheet');
+  if (!sh?.classList.contains('open')) return;
+  sh.classList.remove('open');
+  $('#veil').classList.remove('open');
+  sh.innerHTML = '';
+}
+
+let pickCb = null;
+export function openPicker(title, cb) {
+  pickCb = cb;
+  if (!L.cabinets().length) {
+    openSheet(`<h2>${esc(title)}</h2><p class="hint">${t('lib.pick.none')}</p><button type="button" class="btn wide" id="b-add">${t('lib.addCabinet')}</button>`);
+    return;
+  }
+  openSheet(`<h2>${esc(title)}</h2><p class="hint">${t('lib.pick.help')}</p><div class="picklist">${L.cabinets().map((c) => `<div class="pm"><b>${esc((roomsOn() ? `${L.room(c.roomId)?.name} · ` : '') + c.name)}</b>${mini(c, null, true)}</div>`).join('')}</div>`);
+}
+
+export function openBook(copyId, confirmDel = false) {
+  const it = L.item(copyId);
+  if (!it) return closeSheet();
+  const b = it.book;
+  const p = L.place(it.shelfId);
+  const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null].filter(Boolean).join(' · ');
+  openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div></div></div>
+    <div class="where">${esc(where(it))}</div>${p ? `<div class="gap">${mini(p.cabinet, it.copyId)}</div>` : ''}
+    <div class="row2">${p ? `<button type="button" class="btn" data-see="${it.copyId}">${t('lib.see')}</button>` : ''}
+      <button type="button" class="btn${p ? ' alt' : ''}" data-place="${it.copyId}">${t(p ? 'lib.move' : 'lib.place')}</button></div>
+    <div class="sec">${t('lib.more')}</div>
+    ${confirmDel
+    ? `<p>${esc(t('lib.remove.confirm', { title: b.title }))}</p><div class="row2"><button type="button" class="btn warn" data-del="${it.copyId}">${t('lib.remove.yes')}</button><button type="button" class="btn alt" data-open="${it.copyId}">${t('lib.no')}</button></div>`
+    : `<div class="row2"><button type="button" class="btn alt" data-askdel="${it.copyId}">${t('lib.remove')}</button></div>`}`);
+}
+
+function openSettings() {
+  const libs = ctx.libraries || [];
+  const mode = installMode();
+  const rooms = roomsOn() ? `<div class="sec">${t('lib.rooms')}</div>
+    ${L.rooms.map((r) => `<div class="tg"><div>${esc(r.name)}<small>${esc(t(r.cabinets.length === 1 ? 'structure.count.cabinets.one' : 'structure.count.cabinets.other', { n: r.cabinets.length }))}</small></div>
+      <button type="button" class="btn alt sm" data-room="${r.id}">${t('structure.edit')}</button></div>`).join('')}
+    <button type="button" class="btn alt wide" id="b-addroom">+ ${t('lib.room')}</button>` : '';
+  openSheet(`<h2>${t('lib.settings')}</h2>
+    <div class="sec">${t('lib.set.show')}</div>
+    <div class="seg"><button type="button" data-mode="cover" aria-pressed="${prefs.mode === 'cover'}">${t('lib.set.covers')}</button><button type="button" data-mode="spine" aria-pressed="${prefs.mode === 'spine'}">${t('lib.set.spines')}</button></div>
+    <div class="tg"><div>${t('lib.set.captions')}<small>${t('lib.set.captionsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="captions" aria-checked="${!!prefs.captions}" aria-label="${esc(t('lib.set.captions'))}"></button></div>
+    <div class="tg"><div>${t('lib.set.rooms')}<small>${t('lib.set.roomsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="rooms" aria-checked="${roomsOn()}" aria-label="${esc(t('lib.set.rooms'))}"></button></div>
+    ${rooms}
+    <div class="sec">${t('lib.set.library')}</div>
+    ${libs.length > 1 ? `<label class="fld">${t('home.activeLibrary')}<select id="libsel">${libs.map((l) => `<option value="${esc(l.id)}"${l.id === L.lib.id ? ' selected' : ''}>${esc(l.name)}${l.isOwner ? '' : ` (${esc(t('home.sharedBy', { name: l.ownerName }))})`}</option>`).join('')}</select></label>` : ''}
+    <div class="col"><button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
+    ${mode === 'prompt' ? `<button type="button" class="btn alt wide" id="b-install">${t('install.button')}</button>` : mode === 'ios' ? `<p class="hint">${t('install.ios')}</p>` : ''}
+    <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
+    <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);
+}
+
+let stepN = 4;
+function stepper(n) {
+  stepN = n;
+  return `<div class="fld"><span>${t('lib.shelves')}</span><div class="step"><button type="button" class="sq" data-n="-1" aria-label="${esc(t('lib.less'))}">−</button><b id="step-n">${n}</b><button type="button" class="sq" data-n="1" aria-label="${esc(t('lib.moreOne'))}">+</button></div></div>`;
+}
+const roomSelect = (sel) => (roomsOn() && L.rooms.length ? `<label class="fld">${t('lib.room')}<select id="f-room">${L.rooms.map((r) => `<option value="${r.id}"${r.id === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>` : '');
+
+function openAddCabinet() {
+  openSheet(`<h2>${t('lib.addCabinet')}</h2><form id="f-add" novalidate>
+    <label class="fld">${t('structure.field.name')}<input id="f-name" maxlength="100" autocomplete="off" placeholder="${esc(t('lib.cabinet.ph'))}"></label>
+    ${roomSelect(L.rooms[0]?.id)}${stepper(4)}<p class="err" id="f-err" hidden></p>
+    <button type="submit" class="btn wide">${t('structure.create')}</button></form>`);
+  setTimeout(() => $('#f-name')?.focus(), 50);
+}
+
+function openEditCabinet(id, confirmDel = false) {
+  const c = L.cabinet(id);
+  if (!c) return closeSheet();
+  openSheet(`<h2>${esc(c.name)}</h2><form id="f-edit" data-id="${c.id}" novalidate>
+    <label class="fld">${t('structure.field.name')}<input id="f-name" maxlength="100" autocomplete="off" value="${esc(c.name)}"></label>
+    ${roomSelect(c.roomId)}${stepper(c.shelves.length)}<p class="err" id="f-err" hidden></p>
+    <button type="submit" class="btn wide">${t('structure.save')}</button></form>
+    <div class="sec">${t('lib.more')}</div>
+    ${confirmDel
+    ? `<p>${esc(t('structure.confirmDelete', { name: c.name }))}</p><div class="row2"><button type="button" class="btn warn" data-delcab="${c.id}">${t('structure.confirmYes')}</button><button type="button" class="btn alt" data-editcab="${c.id}">${t('lib.no')}</button></div>`
+    : `<button type="button" class="btn alt wide" data-askdelcab="${c.id}">${t('lib.cabinet.delete')}</button>`}`);
+}
+
+function openRoom(id, confirmDel = false) {
+  const r = id ? L.room(id) : null;
+  openSheet(`<h2>${r ? esc(r.name) : t('lib.room.add')}</h2><form id="f-room-form" data-id="${r?.id || ''}" novalidate>
+    <label class="fld">${t('structure.field.name')}<input id="f-name" maxlength="100" autocomplete="off" value="${esc(r?.name || '')}" placeholder="${esc(t('structure.placeholder.room'))}"></label>
+    <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t(r ? 'structure.save' : 'structure.create')}</button></form>
+    ${r ? (confirmDel
+    ? `<p>${esc(t('structure.confirmDelete', { name: r.name }))}</p><div class="row2"><button type="button" class="btn warn" data-delroom="${r.id}">${t('structure.confirmYes')}</button><button type="button" class="btn alt" data-room="${r.id}">${t('lib.no')}</button></div>`
+    : `<div class="gap"></div><button type="button" class="btn alt wide" data-askdelroom="${r.id}">${t('lib.room.delete')}</button>`) : ''}`);
+}
+
+// Saisie à la main (livre introuvable ou sans code-barres) ; onDone(fiche enregistrée).
+let manualDone = null;
+export function openManual(isbn, onDone) {
+  manualDone = onDone;
+  openSheet(`<h2>${t('scan.manualTitle')}</h2><form id="f-manual" novalidate>
+    ${isbn ? `<p class="hint">${esc(t('lib.manual.notFound', { isbn }))}</p>` : ''}
+    <input type="hidden" id="m-isbn" value="${esc(isbn || '')}">
+    <label class="fld">${t('scan.field.title')}<input id="m-title" maxlength="500" autocomplete="off"></label>
+    <label class="fld">${t('scan.field.author')}<input id="m-author" maxlength="200" autocomplete="off"></label>
+    <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('lib.add')}</button></form>`);
+  setTimeout(() => $('#m-title')?.focus(), 50);
+}
+
+// ---------- Messages ----------
+let toastTimer = null;
+let undoFn = null;
+export function toast(msg, undo = null) {
+  const el = $('#toast');
+  if (!el) return;
+  el.querySelector('span').textContent = msg;
+  undoFn = undo;
+  $('#t-undo').hidden = !undo;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), undo ? 5000 : 3500);
+}
+export const toastError = (e) => toast(errText(e?.code || 'unknown'));
+function formError(e) {
+  const box = $('#f-err');
+  if (!box) return toastError(e);
+  let text = errText(e?.code || 'unknown');
+  if (e?.code === 'shelves_not_empty' && e.shelves?.length) {
+    text = t(`err.shelves_not_empty.${e.shelves.length === 1 ? 'one' : 'other'}`, { list: e.shelves.map((n) => t('shelf.name', { n })).join(', ') });
+  }
+  box.textContent = text;
+  box.hidden = false;
+}
+// Bouton occupé pendant l'appel.
+async function busy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } finally { if (btn?.isConnected) btn.disabled = false; }
+}
+
+async function logout() {
+  stopScan();
+  try { await repo.signOut(); } catch { /* on revient à la connexion quoi qu'il arrive */ }
+  L = null;
+  document.body.classList.remove('in');
+  ctx.go('login');
+}
+
+// ---------- Événements ----------
+let lpFired = false;
+async function onClick(e) {
+  const tg = e.target.closest('button,label,[data-go]');
+  if (!tg) { if (e.target.id === 'veil') closeSheet(); return; }
+  if (lpFired) { lpFired = false; e.preventDefault(); return; }
+  const d = tg.dataset;
+  if (scanClick(tg, e)) return;
+  if (d.go) { closeSheet(); return go(d.go); }
+  if (tg.id === 'b-set') return openSettings();
+  if (tg.id === 'b-back') { if (history.state?.lib === 'cabinet') history.back(); else go('house'); return; }
+  if (tg.id === 'veil') return closeSheet();
+  if (tg.id === 'b-edit') return openEditCabinet(S.cabinetId);
+  if (tg.id === 'b-add') return openAddCabinet();
+  if (tg.id === 'b-addroom') return openRoom(null);
+  if (tg.id === 't-undo') { $('#toast').classList.remove('on'); const f = undoFn; undoFn = null; f?.(); return; }
+  if (tg.id === 'b-share') { closeSheet(); document.body.classList.remove('in'); stopScan(); return ctx.openShare(L.lib); }
+  if (tg.id === 'b-install') { if (await promptInstall()) toast(t('install.done')); return; }
+  if (tg.id === 'b-logout') { closeSheet(); return logout(); }
+  if (tg.id === 'b-done') return finishReorder();
+  if (d.cabinet) return go('cabinet', { cabinetId: d.cabinet, focus: null });
+  if (d.open) return openBook(d.open);
+  if (d.askdel) return openBook(d.askdel, true);
+  if (d.invite) { document.body.classList.remove('in'); return ctx.openInvite(d.invite); }
+  if (d.del) {
+    const it = L.item(d.del);
+    return busy(tg, async () => {
+      try { await L.remove(d.del); } catch (err) { return toastError(err); }
+      closeSheet(); render();
+      toast(t('lib.removed', { title: it.book.title }), async () => {
+        try { await L.addBook(it.book, it.shelfId); render(); } catch (err) { toastError(err); }
+      });
+    });
+  }
+  if (d.see) { const it = L.item(d.see); closeSheet(); return go('cabinet', { cabinetId: L.place(it.shelfId).cabinet.id, focus: it.copyId }); }
+  if (d.place) {
+    const it = L.item(d.place);
+    return openPicker(t(L.place(it.shelfId) ? 'lib.moveTo' : 'lib.placeOn'), async (shelfId) => {
+      const old = [it.shelfId, it.position];
+      try { await L.move(it.copyId, shelfId); } catch (err) { return toastError(err); }
+      closeSheet(); render();
+      toast(t('lib.placed', { place: shelfPath(shelfId) }), async () => {
+        try { await L.restore(it.copyId, ...old); render(); } catch (err) { toastError(err); }
+      });
+    });
+  }
+  if (d.pick) return pickCb?.(d.pick);
+  if (d.fill) { S.target = d.fill; return go('scan'); }
+  if (d.mode) { prefs.mode = d.mode; savePrefs(); openSettings(); return render(); }
+  if (d.sw) { prefs[d.sw] = d.sw === 'rooms' ? !roomsOn() : !prefs[d.sw]; savePrefs(); openSettings(); return render(); }
+  if (d.f) { S.filter = d.f; return searchView(); }
+  if (d.n) { stepN = Math.max(SHELF_COUNT.min, Math.min(SHELF_COUNT.max, stepN + Number(d.n))); $('#step-n').textContent = stepN; return; }
+  if (d.room) return openRoom(d.room);
+  if (d.askdelroom) return openRoom(d.askdelroom, true);
+  if (d.delroom) {
+    return busy(tg, async () => {
+      try { await repo.deleteNode('room', d.delroom); await L.reloadTree(); } catch (err) { return formError(err.code === 'not_empty' ? { code: 'room_not_empty' } : err); }
+      closeSheet(); render();
+    });
+  }
+  if (d.editcab) return openEditCabinet(d.editcab);
+  if (d.askdelcab) return openEditCabinet(d.askdelcab, true);
+  if (d.delcab) {
+    return busy(tg, async () => {
+      try { await repo.deleteNode('cabinet', d.delcab); await L.reloadTree(); } catch (err) { return toast(errText(err.code === 'not_empty' ? 'cabinet_not_empty' : err.code)); }
+      closeSheet(); go('house');
+    });
+  }
+  if (tg.classList.contains('bk')) {
+    if (Math.abs(Number(tg.dataset.d) || 0) < 0.5) return openBook(tg.dataset.copy);
+    const row = tg.parentElement;
+    return row.scrollTo({ left: tg.offsetLeft - row.clientWidth / 2 + tg.offsetWidth / 2, behavior: reduced() ? 'auto' : 'smooth' });
+  }
+  if (tg.classList.contains('spine')) return openBook(tg.dataset.copy);
+}
+
+async function onSubmit(e) {
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector('[type=submit]');
+  if (scanSubmit(f)) return;
+  if (f.id === 'f-add') {
+    return busy(btn, async () => {
+      try {
+        const roomId = $('#f-room')?.value || await L.defaultRoom(t('lib.room.default'));
+        const name = $('#f-name').value;
+        await L.createCabinet(roomId, name, stepN);
+        closeSheet(); render(); toast(t('lib.cabinet.created', { name: name.trim() }));
+      } catch (err) { formError(err); }
+    });
+  }
+  if (f.id === 'f-edit') {
+    const c = L.cabinet(f.dataset.id);
+    return busy(btn, async () => {
+      try {
+        const name = $('#f-name').value;
+        if (name.trim() !== c.name) await repo.updateNode('cabinet', c.id, { name });
+        const room = $('#f-room')?.value;
+        if (room && room !== c.roomId) await repo.moveCabinet(c.id, room);
+        if (stepN !== c.shelves.length) await repo.setShelfCount(c.id, stepN);
+        await L.reloadTree();
+        closeSheet(); render();
+      } catch (err) { await L.reloadTree().catch(() => {}); formError(err); }
+    });
+  }
+  if (f.id === 'f-room-form') {
+    return busy(btn, async () => {
+      try {
+        const name = $('#f-name').value;
+        if (f.dataset.id) await repo.updateNode('room', f.dataset.id, { name });
+        else await repo.createRoom(L.lib.id, { name });
+        await L.reloadTree();
+        openSettings(); render();
+      } catch (err) { formError(err); }
+    });
+  }
+  if (f.id === 'f-manual') {
+    return busy(btn, async () => {
+      try {
+        const author = $('#m-author').value.trim();
+        const book = await repo.saveBook({ isbn: $('#m-isbn').value || null, title: $('#m-title').value, authors: author ? [author] : [], source: 'manual' });
+        closeSheet();
+        await manualDone?.(book);
+      } catch (err) { formError(err); }
+    });
+  }
+}
+
+function onInput(e) {
+  if (e.target.id === 'q') { S.q = e.target.value; searchView(); }
+}
+
+async function onChange(e) {
+  const el = e.target;
+  if (el.id === 'libsel') { closeSheet(); stopScan(); L = null; return ctx.setActive(el.value); }
+  if (el.id === 'langsel') { await setLang(el.value, { remember: true }); closeSheet(); mount(); }
+  if (el.id === 'photo') { /* géré par le scanner */ }
+}
+
+// Appui long sur un livre : l'étagère passe en mode « réordonner ».
+let lp = null;
+function onDown(e) {
+  const reo = e.target.closest('#reo');
+  if (reo) return dragStart(e, reo);
+  const bk = e.target.closest('.bk,.spine');
+  if (!bk || S.reorder) return;
+  clearTimeout(lp?.t);
+  lp = {
+    x: e.clientX, y: e.clientY,
+    t: setTimeout(() => {
+      const it = L.item(bk.dataset.copy);
+      if (!it) return;
+      S.reorder = it.shelfId; lpFired = true;
+      try { navigator.vibrate?.(30); } catch { /* facultatif */ }
+      render();
+    }, 520),
+  };
+}
+document.addEventListener('pointermove', (e) => {
+  if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) { clearTimeout(lp.t); lp = null; }
+  if (drag) dragMove(e);
+}, { passive: true });
+document.addEventListener('pointerup', () => {
+  clearTimeout(lp?.t); lp = null; setTimeout(() => { lpFired = false; }, 60);
+  if (drag) dragEnd();
+});
+document.addEventListener('pointercancel', () => { clearTimeout(lp?.t); lp = null; if (drag) dragEnd(); });
+
+// Glisser pour réordonner (ordre local, enregistré au bouton « Terminé »).
+let drag = null;
+let order = null;
+function dragStart(e, reo) {
+  const item = e.target.closest('.ri');
+  if (!item) return;
+  if (!order) order = L.onShelf(reo.dataset.shelf).map((i) => i.copyId);
+  drag = item.dataset.rid;
+  try { reo.setPointerCapture(e.pointerId); } catch { /* facultatif */ }
+  item.classList.add('drag');
+}
+function dragMove(e) {
+  const reo = $('#reo');
+  if (!reo) return;
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.ri');
+  if (!over || over.dataset.rid === drag) return;
+  const from = order.indexOf(drag);
+  const to = order.indexOf(over.dataset.rid);
+  order.splice(from, 1);
+  order.splice(to, 0, drag);
+  reo.innerHTML = reoItems(order.map((id) => L.item(id)));
+  reo.querySelector(`[data-rid="${CSS.escape(drag)}"]`)?.classList.add('drag');
+}
+function dragEnd() {
+  drag = null;
+  document.querySelectorAll('.ri.drag').forEach((x) => x.classList.remove('drag'));
+}
+async function finishReorder() {
+  const shelfId = S.reorder;
+  const ids = order;
+  order = null;
+  S.reorder = null;
+  if (ids) {
+    try { await L.reorder(shelfId, ids); } catch (err) { toastError(err); await L.load().catch(() => {}); }
+  }
+  render();
+}
+

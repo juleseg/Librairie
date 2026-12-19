@@ -2,10 +2,7 @@ import { detectLang, setLang, getLang, t } from './i18n.js';
 import { repo } from './data/repo.js';
 import { app, esc } from './ui/dom.js';
 import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
-import { renderHome } from './ui/home.js';
-import { renderStructure } from './ui/structure.js';
-import { renderScan } from './ui/scan.js';
-import { renderBooks } from './ui/books.js';
+import { renderLib } from './ui/lib.js';
 import { renderShare } from './ui/share.js';
 import { renderInvite } from './ui/invite.js';
 import { initPwa } from './pwa.js';
@@ -26,7 +23,7 @@ const ctx = {
   libraries: [],
   pendingInvite: () => store.get(INVITE),
   clearInvite() { store.set(INVITE, null); },
-  go(name, data = {}) { current = { name, data }; screens[name](ctx, data); },
+  go(name, data = {}) { document.body.classList.remove('in'); current = { name, data }; screens[name](ctx, data); },
   async onLoggedIn() { await showHome(); },
   // Recharge la liste des librairies et ouvre l'accueil (après avoir rejoint ou quitté une librairie).
   async reloadHome(activeId) { if (activeId) store.set(ACTIVE, activeId); await showHome(); },
@@ -36,12 +33,9 @@ const ctx = {
     store.set(ACTIVE, id);
     ctx.openHome(lib);
   },
-  openHome(lib) { current = { name: 'home', data: lib }; renderHome(ctx, lib); },
-  openShare(lib) { current = { name: 'share', data: lib }; return renderShare(ctx, lib); },
-  openInvite(token) { current = { name: 'invite', data: token }; return renderInvite(ctx, token); },
-  openStructure(lib) { current = { name: 'structure', data: lib }; return renderStructure(ctx, lib); },
-  openScan(lib) { current = { name: 'scan', data: lib }; return renderScan(ctx, lib); },
-  openBooks(lib) { current = { name: 'books', data: lib }; return renderBooks(ctx, lib); },
+  openHome(lib, opts) { current = { name: 'home', data: lib }; return renderLib(ctx, lib, opts); },
+  openShare(lib) { document.body.classList.remove('in'); current = { name: 'share', data: lib }; return renderShare(ctx, lib); },
+  openInvite(token) { document.body.classList.remove('in'); current = { name: 'invite', data: token }; return renderInvite(ctx, token); },
 };
 
 async function showHome() {
@@ -55,7 +49,7 @@ async function showHome() {
     const token = store.get(INVITE);
     if (token) return ctx.openInvite(token);
     current = { name: 'home', data: lib };
-    renderHome(ctx, lib);
+    await renderLib(ctx, lib, { reload: true });
   } catch (e) {
     console.error(e);
     const key = ['network', 'too_many'].includes(e.code) ? `err.${e.code}` : 'err.unknown';
@@ -71,10 +65,7 @@ function rerender() {
   showPreviewBanner();
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
-  if (current.name === 'home') renderHome(ctx, current.data);
-  else if (current.name === 'structure') renderStructure(ctx, current.data, { cached: true });
-  else if (current.name === 'scan') renderScan(ctx, current.data, { cached: true });
-  else if (current.name === 'books') renderBooks(ctx, current.data, { cached: true });
+  if (current.name === 'home') renderLib(ctx, current.data);
   else if (current.name === 'share') renderShare(ctx, current.data, { cached: true });
   else if (current.name === 'invite') renderInvite(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);

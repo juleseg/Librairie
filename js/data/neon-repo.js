@@ -33,12 +33,8 @@ export const neon = {
     client.from('cabinets').select('id, room_id, name, sort_order, shelf_width_cm').in('room_id', roomIds).order('sort_order', { ascending: true })),
   selectShelves: (cabinetIds) => run(() =>
     client.from('shelves').select('id, cabinet_id, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
-  selectCopyShelves: (shelfIds) => run(() =>
-    client.from('copies').select('shelf_id, book_id, thickness_cm').in('shelf_id', shelfIds).range(0, 9999)),
 
   // Livres et exemplaires.
-  selectBookPages: (bookIds) => run(() =>
-    client.from('books').select('id, pages').in('id', bookIds).range(0, 9999)),
   selectBookByIsbn: (isbn) => run(() =>
     client.from('books').select('id, isbn, title, authors, cover_url, pages, source').eq('isbn', isbn).maybeSingle()),
   insertBook: (book) => run(() =>
@@ -48,7 +44,7 @@ export const neon = {
   insertCopy: (copy) => run(() => client.from('copies').insert(copy).select('id').single()),
   // Mes livres (étape 7) : tous les exemplaires de la librairie, puis leurs fiches.
   selectCopies: (libraryId) => run(() =>
-    client.from('copies').select('id, book_id, shelf_id, thickness_cm, created_at').eq('library_id', libraryId)
+    client.from('copies').select('id, book_id, shelf_id, position, created_at').eq('library_id', libraryId)
       .order('created_at', { ascending: true }).range(0, 9999)),
   selectBooks: (bookIds) => run(() =>
     client.from('books').select('id, isbn, title, authors, cover_url, pages, source').in('id', bookIds).range(0, 9999)),

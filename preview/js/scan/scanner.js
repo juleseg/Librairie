@@ -50,7 +50,9 @@ const cameraError = (e) => {
 
 // Démarre la caméra arrière dans <video> et appelle onIsbn(isbn) après 2 lectures identiques de suite.
 // Renvoie { stop }. La caméra est coupée dès la lecture réussie.
-export async function startLiveScan(video, { onIsbn, onError }) {
+// continuous : la caméra reste allumée ; onIsbn est attendu (lecture suivante seulement après),
+// et le même ISBN n'est pas relu avant 15 secondes (sauf si un autre livre a été lu entre-temps).
+export async function startLiveScan(video, { onIsbn, onError, continuous = false }) {
   if (!navigator.mediaDevices?.getUserMedia) throw withCode('camera_unavailable');
   const detector = await getDetector();
   let stream;
@@ -69,6 +71,8 @@ export async function startLiveScan(video, { onIsbn, onError }) {
 
   let stopped = false;
   let last = null;
+  let lastFired = null;
+  let firedAt = 0;
   let timer = null;
   const stop = () => {
     if (stopped) return;
@@ -83,7 +87,15 @@ export async function startLiveScan(video, { onIsbn, onError }) {
     try {
       if (video.readyState >= 2) {
         const isbn = firstIsbn(await detector.detect(video));
-        if (isbn && isbn === last) { stop(); onIsbn(isbn); return; }
+        if (isbn && isbn === last) {
+          if (!continuous) { stop(); onIsbn(isbn); return; }
+          if (isbn !== lastFired || Date.now() - firedAt > 15000) {
+            lastFired = isbn; firedAt = Date.now();
+            try { await onIsbn(isbn); } catch (e) { console.error('[scan]', e); }
+            firedAt = Date.now();
+            if (stopped) return;
+          }
+        }
         last = isbn;   // une lecture différente (ou aucune) remet le compteur à zéro
       }
     } catch (e) {
