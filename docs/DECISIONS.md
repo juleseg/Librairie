@@ -195,6 +195,10 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Décision : rapport `AUDIT.md` (aucun point critique, deux importants corrigés, deux risques acceptés), procédure `MIGRATION-SERVEUR.md` (Postgres + PostgREST + Better Auth derrière un tunnel Cloudflare), feuille de route `ROADMAP.md`. Le plan de départ (étapes 0 à 8 du document « Prompts par étape », devenues 0 à 9 avec l'étape des étagères) est terminé.
 - Conséquence : les prochaines étapes se choisissent dans `ROADMAP.md`.
 
+### D-037 — Hébergement sur le TrueNAS de Jules
+- Décision : tout sur le NAS (appli, comptes, base) derrière une seule adresse HTTPS Tailscale Funnel ; Better Auth configuré comme Neon Auth pour garder `vendor/neon.js` et `neon-repo.js` tels quels ; schéma des comptes `neon_auth` conservé ; migrations appliquées au démarrage par le service de comptes ; dépôt recopié depuis GitHub à chaque démarrage.
+- Conséquence : le front choisit son backend selon l'adresse (GitHub Pages → Neon, sinon le serveur) ; les deux tournent en parallèle pendant l'essai, puis Neon est supprimé après une semaine.
+
 ## Propositions à valider
 
 Aucune en attente.

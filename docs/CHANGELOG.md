@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.7.0 — 19 décembre 2026 (passage sur le TrueNAS, préparé)
+
+- Nouveau dossier `server/` : tout l'hébergement sur le NAS en un seul fichier `compose.yaml` (Postgres, PostgREST, comptes Better Auth, relais Caddy, tunnel Tailscale Funnel). Mode d'emploi : `docs/TRUENAS.md` (D-037).
+- `server/auth` : service de comptes compatible Neon Auth (mêmes routes, code à 6 chiffres par e-mail, JWT RS256 lu par PostgREST) ; applique `db/migrations/` au démarrage ; copie unique depuis Neon, mots de passe compris.
+- Front : `js/config.js` choisit Neon sur `juleseg.github.io` et le serveur ailleurs ; le service worker ne met jamais `/auth` ni `/rest` en cache (cache `librairie-v4`). Aucun autre fichier de l'appli ne change.
+- Essai complet en local (compte, code, rangement, livre, Mes livres, invitation, session, mot de passe oublié, import). Aucune migration de base. Neon reste la base en service tant que le NAS n'est pas validé.
+
 ## 0.6.1 — 18 décembre 2026 (étape 9 : revue globale)
 
 - Revue de sécurité, robustesse, accessibilité et performance : `docs/AUDIT.md`. Aucun point critique. Base `main` vérifiée : RLS sur les 8 tables, aucun droit pour les visiteurs non connectés, 12 fonctions réservées aux comptes connectés, toutes avec `search_path` vide.
