@@ -2,7 +2,7 @@
 #   /auth/*     → service de comptes (Better Auth)
 #   /rest/v1/*  → PostgREST (données, protégées par la RLS)
 #   le reste    → fichiers de l'appli (copie du dépôt GitHub)
-# Le HTTPS est assuré par le tunnel (Tailscale Funnel ou Cloudflare Tunnel) devant ce relais.
+# Le HTTPS est assuré par le tunnel (tunnel Cloudflare) devant ce relais.
 {
 	admin off
 	auto_https off

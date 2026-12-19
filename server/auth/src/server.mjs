@@ -1,6 +1,7 @@
 // Service de comptes : met la base à jour, publie la clé publique pour PostgREST, puis sert /auth/*.
 import http from 'node:http';
 import { writeFile, mkdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import { toNodeHandler } from 'better-auth/node';
@@ -8,7 +9,14 @@ import { createAuth } from './auth.mjs';
 import { migrate } from './db.mjs';
 import { importFromNeon } from './import-neon.mjs';
 
-const env = process.env;
+const env = { ...process.env };
+// Secrets créés sur le serveur par le service « secrets » (compose.yaml), jamais écrits dans le YAML.
+if (env.SECRETS_DIR) {
+  const read = (f) => readFileSync(path.join(env.SECRETS_DIR, f), 'utf8').trim();
+  env.DATABASE_URL ||= `postgres://postgres:${read('pg_password')}@${env.DB_HOST || 'db'}:5432/librairie`;
+  env.AUTHENTICATOR_PASSWORD ||= read('authenticator_password');
+  env.BETTER_AUTH_SECRET ||= read('auth_secret');
+}
 const need = (k) => { if (!env[k]) { console.error(`variable ${k} manquante`); process.exit(1); } return env[k]; };
 
 const DATABASE_URL = need('DATABASE_URL');
