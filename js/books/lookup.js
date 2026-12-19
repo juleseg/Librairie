@@ -13,7 +13,13 @@ export async function lookupBook(isbn) {
   for (const find of [findOpenLibrary, findGoogleBooks]) {
     try {
       const book = await find(isbn);
-      if (book) return { book: { ...book, isbn }, from: book.source };
+      if (book) {
+        // Fiche trouvée sans couverture : on tente la couverture de l'autre catalogue.
+        if (!book.cover_url && find === findOpenLibrary) {
+          try { book.cover_url = (await findGoogleBooks(isbn))?.cover_url || null; } catch { /* facultatif */ }
+        }
+        return { book: { ...book, isbn }, from: book.source };
+      }
     } catch (e) {
       console.error('[lookup]', e.code, e.detail ?? e);
       errors.push(e.code || 'api_unavailable');

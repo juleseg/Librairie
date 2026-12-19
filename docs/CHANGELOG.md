@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.8.0 — 19 décembre 2026 (refonte de l'ergonomie)
+
+- Nouvelle interface en trois onglets en bas de l'écran : **Ma maison**, **Scanner** (gros bouton central), **Rechercher**. Paramètres derrière la roue crantée (affichage, pièces, bibliothèque, partage, langue, installation, déconnexion). Maquette validée par Jules dans l'artefact « Librairie, nouvelle ergonomie ».
+- Noms : Maison > (Pièce) > Meuble > Étagère. Les pièces sont masquées tant qu'il n'y en a qu'une (comme Google Home) ; un réglage les affiche. Emplacement écrit « Salon · Billy gauche · Étagère 3 » (pièce seulement si les pièces sont affichées). Étagères numérotées de haut en bas.
+- **Ma maison** : un dessin par meuble (une ligne par étagère, une barre par livre), bandeau « À ranger » avec les couvertures, « + Meuble ».
+- **Un meuble** : les étagères empilées, défilement vertical ; sur chaque étagère les couvertures défilent de gauche à droite, le livre du milieu de face, les voisins vus sur la tranche (effet carrousel 3D). Réglage : couvertures ou tranches, titre et auteur sous le livre du milieu. Appui long sur un livre : réordonner l'étagère en glissant (enregistré dans `copies.position`). Étagère vide : un appui ouvre le scanner en mode « je range cette étagère ».
+- **Scanner** : la caméra s'allume seule et lit les livres à la suite (même ISBN ignoré 15 s). Livre déjà présent : « Déjà chez toi » + dessin du meuble avec l'étagère et le livre surlignés + « Voir sur l'étagère ». Nouveau livre : ajouté tout de suite « à ranger », avec « Ranger maintenant » et « Annuler l'ajout ». Mode « Je range une étagère… » : tout ce qui est scanné va sur cette étagère. Vibration et son différents selon le cas. Photo du code-barres, saisie de l'ISBN et saisie à la main restent possibles.
+- Pas de doublon : un livre déjà présent n'est jamais ajouté une 2e fois (2e exemplaire éventuellement plus tard).
+- **Épaisseur supprimée** : plus de calcul de place ni d'épaisseur (`domain/thickness.js`, `domain/placement.js` et leurs tests retirés). La largeur des étagères reste en base (80 cm par défaut) sans être utilisée.
+- Couvertures : image du catalogue, sinon Open Library par ISBN, sinon couverture dessinée (4 modèles) ; à l'ajout, si Open Library n'a pas de couverture, celle de Google Books est reprise.
+- Bouton Retour du téléphone : ferme le panneau ouvert, ou revient du meuble à la maison. Thème sombre suivant le téléphone.
+- Anciens écrans Accueil, Rangement et Mes livres remplacés (`ui/lib.js`, `ui/scan.js`, `data/library.js`). Partage et invitations inchangés.
+- Aucune migration de base. Service worker : cache `librairie-v5`. Tests Node verts ; parcours complet essayé dans Chromium avec des données simulées (caméra factice comprise).
+
 ## 0.7.0 — 19 décembre 2026 (passage sur le TrueNAS, préparé)
 
 - Nouveau dossier `server/` : tout l'hébergement sur le NAS en un seul fichier `compose.yaml` (Postgres, PostgREST, comptes Better Auth, relais Caddy ; adresse https://librairie.nuagepean.fr par le tunnel Cloudflare du NAS). Mode d'emploi : `docs/TRUENAS.md` (D-037).

@@ -142,25 +142,14 @@ export const repo = {
       const rooms = (await neon.selectRooms(libraryId)) || [];
       const cabinets = rooms.length ? (await neon.selectCabinets(rooms.map((r) => r.id))) || [] : [];
       const shelves = cabinets.length ? (await neon.selectShelves(cabinets.map((c) => c.id))) || [] : [];
-      const copies = shelves.length ? (await neon.selectCopyShelves(shelves.map((s) => s.id))) || [] : [];
-      // Pages des livres posés : sert à estimer la place occupée quand l'épaisseur n'a pas été saisie.
-      const bookIds = [...new Set(copies.map((c) => c.book_id))];
-      const pages = new Map(((bookIds.length ? await neon.selectBookPages(bookIds) : []) || []).map((b) => [b.id, b.pages]));
-      const onShelf = new Map();
-      copies.forEach((c) => {
-        const list = onShelf.get(c.shelf_id) || [];
-        list.push({ thickness_cm: c.thickness_cm == null ? null : Number(c.thickness_cm), pages: pages.get(c.book_id) ?? null });
-        onShelf.set(c.shelf_id, list);
-      });
       return {
         rooms: rooms.map((r) => ({
           id: r.id, name: r.name,
           cabinets: cabinets.filter((c) => c.room_id === r.id).map((c) => ({
-            id: c.id, name: c.name, shelfWidth: Number(c.shelf_width_cm),
+            id: c.id, name: c.name, roomId: r.id, shelfWidth: Number(c.shelf_width_cm),
             shelves: shelves.filter((s) => s.cabinet_id === c.id).map((s) => ({
               // number = sort_order (1, 2, 3…) : le nom affiché est calculé par l'interface, jamais lu en base.
               id: s.id, number: s.sort_order, width: Number(s.width_cm),
-              books: (onShelf.get(s.id) || []).length, copies: onShelf.get(s.id) || [],
             })),
           })),
         })),
@@ -222,9 +211,9 @@ export const repo = {
   }),
   // Nombre d'exemplaires de ce livre déjà présents dans la librairie (doublon).
   countCopies: (libraryId, bookId) => wrap(async () => ((await neon.countCopiesOfBook(libraryId, bookId)) || []).length),
-  // shelfId vide = livre non rangé (D-012). thicknessCm : seulement une épaisseur saisie à la main (D-008).
-  addCopy: ({ libraryId, bookId, shelfId = null, thicknessCm = null }) => wrap(async () => {
-    const res = await neon.insertCopy({ library_id: libraryId, book_id: bookId, shelf_id: shelfId, thickness_cm: thicknessCm });
+  // shelfId vide = livre non rangé (D-012) ; position = place sur l'étagère (0 à gauche).
+  addCopy: ({ libraryId, bookId, shelfId = null, position = null }) => wrap(async () => {
+    const res = await neon.insertCopy({ library_id: libraryId, book_id: bookId, shelf_id: shelfId, position: shelfId ? position : null });
     return res.id;
   }),
 
@@ -240,6 +229,18 @@ export const repo = {
   // Déplacer un exemplaire : shelfId vide = sans emplacement (« ranger plus tard »).
   moveCopy: (copyId, shelfId) => wrap(async () => {
     touched(await neon.updateRow('copies', copyId, { shelf_id: shelfId || null }));
+  }),
+  // Ranger un exemplaire à une place précise d'une étagère (position : 0, 1, 2… de gauche à droite).
+  placeCopy: (copyId, shelfId, position) => wrap(async () => {
+    touched(await neon.updateRow('copies', copyId, { shelf_id: shelfId || null, position: shelfId ? position : null }));
+  }),
+  // Nouvel ordre d'une étagère : [{ id, position }] (seules les places qui changent sont envoyées).
+  setPositions: (list) => wrap(async () => {
+    for (const { id, position } of list) touched(await neon.updateRow('copies', id, { position }));
+  }),
+  // Déplacer un meuble dans une autre pièce (même librairie, vérifié par la base).
+  moveCabinet: (cabinetId, roomId) => wrap(async () => {
+    touched(await neon.updateRow('cabinets', cabinetId, { room_id: roomId }));
   }),
   // Retirer un exemplaire de la librairie. La fiche du livre reste au catalogue commun (D-014).
   removeCopy: (copyId) => wrap(async () => {
