@@ -1,0 +1,130 @@
+# Librairie sur le TrueNAS (ou tout serveur avec Docker) : une seule adresse HTTPS pour l'appli,
+# les comptes et les données. Mode d'emploi : docs/TRUENAS.md.
+#
+# TrueNAS : Apps > Discover Apps > ⋮ > Install via YAML, coller ce fichier en remplaçant les ${…}
+# (ou les laisser et poser un fichier .env à côté si on lance « docker compose » à la main).
+#
+#   source  copie le dépôt GitHub public (appli + migrations + service de comptes) à chaque démarrage
+#   db      Postgres : la base (dossier ${DATA_DIR}/db sur le pool)
+#   auth    comptes (Better Auth) ; met aussi la base à jour (db/migrations) au démarrage
+#   rest    PostgREST : l'API de données, qui remplace la Data API de Neon
+#   web     Caddy : sert l'appli et relaie /auth et /rest/v1
+#   tunnel  Tailscale Funnel : publie https://librairie.<ton-tailnet>.ts.net sans ouvrir de port sur la box
+
+name: librairie
+
+services:
+  source:
+    image: alpine/git:v2.49.1
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ -d /src/.git ]; then
+          git -C /src fetch --depth 1 origin main && git -C /src reset --hard FETCH_HEAD
+        else
+          git clone --depth 1 https://github.com/juleseg/librairie /src
+        fi
+        git -C /src log -1 --format='version du dépôt : %h %s'
+    volumes:
+      - src:/src
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: librairie
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${DATA_DIR}/db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d librairie"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  auth:
+    image: node:22-alpine
+    restart: unless-stopped
+    depends_on:
+      source: { condition: service_completed_successfully }
+      db: { condition: service_healthy }
+    working_dir: /src/server/auth
+    command: ["/bin/sh", "-c", "npm ci --omit=dev --no-audit --no-fund && exec node src/server.mjs"]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/librairie
+      PUBLIC_URL: ${PUBLIC_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
+      MIGRATIONS_DIR: /src/db/migrations
+      JWKS_FILE: /shared/jwks.json
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      MAIL_FROM: ${MAIL_FROM}
+      # Bascule seulement : adresse Postgres de Neon (copie unique, ignorée si la base contient déjà une librairie).
+      IMPORT_FROM_NEON_URL: ${IMPORT_FROM_NEON_URL}
+    volumes:
+      - src:/src
+      - shared:/shared
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/healthz >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  rest:
+    image: postgrest/postgrest:v14.9
+    restart: unless-stopped
+    depends_on:
+      auth: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/librairie
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anonymous
+      PGRST_JWT_SECRET: "@/shared/jwks.json"
+      PGRST_JWT_AUD: ${PUBLIC_URL}
+      PGRST_SERVER_PORT: "3000"
+    volumes:
+      - shared:/shared:ro
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      source: { condition: service_completed_successfully }
+      auth: { condition: service_healthy }
+      rest: { condition: service_started }
+    command: ["caddy", "run", "--config", "/src/server/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      APP_ROOT: /src
+    volumes:
+      - src:/src:ro
+    ports:
+      # Accès sur le réseau de la maison (vérification) : http://<ip-du-nas>:8480/
+      - "8480:80"
+
+  tunnel:
+    image: tailscale/tailscale:v1.98.10
+    restart: unless-stopped
+    hostname: librairie
+    depends_on:
+      web: { condition: service_started }
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_HOSTNAME: librairie
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${DATA_DIR}/tailscale:/var/lib/tailscale
+      - src:/config-src:ro
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /config && cp /config-src/server/tailscale-serve.json /config/serve.json && exec /usr/local/bin/containerboot"]
+
+volumes:
+  src:
+  shared:

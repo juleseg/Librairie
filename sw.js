@@ -1,8 +1,8 @@
 // Service worker (D-031) : rend l'appli installable et permet d'ouvrir l'écran de l'appli sans réseau.
 // Stratégie « réseau d'abord » : une mise à jour poussée sur GitHub est vue tout de suite ;
-// le cache ne sert qu'en secours, hors ligne. Les appels à Neon et aux catalogues (autres domaines)
-// ne passent jamais par le cache.
-const CACHE = 'librairie-v3';
+// le cache ne sert qu'en secours, hors ligne. Les appels aux comptes, aux données (Neon ou /auth et
+// /rest du serveur) et aux catalogues ne passent jamais par le cache.
+const CACHE = 'librairie-v4';
 // Réseau trop lent (« lie-fi ») : au-delà de ce délai, on sert la copie en cache si elle existe (D-035).
 const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [
@@ -34,6 +34,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Sur le serveur, comptes et données sont à la même adresse que l'appli : jamais par le cache.
+  if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/rest/')) return;
   event.respondWith(networkFirst(req));
 });
 

@@ -1,0 +1,12 @@
+{
+  "name": "librairie-auth",
+  "private": true,
+  "type": "module",
+  "description": "Service de comptes de la Librairie (Better Auth) + mise à jour de la base au démarrage",
+  "scripts": { "start": "node src/server.mjs" },
+  "dependencies": {
+    "better-auth": "1.7.31",
+    "nodemailer": "6.10.1",
+    "pg": "8.23.1"
+  }
+}

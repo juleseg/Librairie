@@ -1,0 +1,34 @@
+# Relais web de la Librairie sur le serveur : une seule adresse pour l'appli, les comptes et les données.
+#   /auth/*     → service de comptes (Better Auth)
+#   /rest/v1/*  → PostgREST (données, protégées par la RLS)
+#   le reste    → fichiers de l'appli (copie du dépôt GitHub)
+# Le HTTPS est assuré par le tunnel (Tailscale Funnel ou Cloudflare Tunnel) devant ce relais.
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:80} {
+	encode gzip
+
+	handle /auth/* {
+		reverse_proxy {$AUTH_UPSTREAM:auth:3000}
+	}
+
+	handle_path /rest/v1/* {
+		reverse_proxy {$REST_UPSTREAM:rest:3000}
+	}
+
+	# Le code du serveur et l'historique Git ne sont pas servis.
+	@hidden path /server/* /.git/* /.github/*
+	handle @hidden {
+		respond 404
+	}
+
+	handle {
+		root * {$APP_ROOT:/srv/app}
+		# Toujours revalider : une mise à jour du dépôt est vue tout de suite (comme sur GitHub Pages).
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
