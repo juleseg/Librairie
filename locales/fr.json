@@ -457,5 +457,10 @@
   "err.too_soon": "Tu as déjà demandé le retour aujourd'hui.",
   "err.no_account": "Cette personne n'a pas de compte : impossible de la prévenir.",
   "err.bad_date": "Date de prêt invalide.",
-  "err.lend_who": "Choisis un ami ou écris un prénom."
+  "err.lend_who": "Choisis un ami ou écris un prénom.",
+  "about.share": "Partager l'appli",
+  "about.open": "À propos de l'appli",
+  "about.shareText": "Ma bibliothèque en images : je scanne mes livres, je sais où ils sont rangés et je peux les prêter. Essaie Librairie :",
+  "about.copied": "Lien copié. Colle-le dans un message.",
+  "about.link": "C'est quoi, Librairie ?"
 }

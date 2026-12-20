@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4fd8">
+<title>Librairie · À propos</title>
+<meta name="description" content="Scanne tes livres, retrouve où ils sont rangés, parcours tes étagères en images, prête des livres à tes amis.">
+<meta property="og:title" content="Librairie · ta bibliothèque en images">
+<meta property="og:description" content="Scanne tes livres, retrouve où ils sont rangés, prête-les à tes amis.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{color-scheme:light dark;--bg:light-dark(#f5f3ee,#121317);--ink:light-dark(#1b1c20,#eceae5);--mute:light-dark(#5d5f66,#a3a4ab);--card:light-dark(#fff,#1d1f25);--line:light-dark(#dedad1,#2c2f37);--acc:light-dark(#1f4fd8,#93a3ff);--accInk:light-dark(#fff,#10132a);--wall:light-dark(#e7e1d4,#1a1c21);--wood:light-dark(#b07a47,#8a5c35)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:560px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 20px 48px}
+  .top{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .top img{width:64px;height:64px;border-radius:16px}
+  h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.02em}
+  .tag{color:var(--mute);margin:4px 0 0}
+  .lang{margin-left:auto;align-self:flex-start;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .art{background:var(--wall);border-radius:18px;padding:14px 14px 0;margin:22px 0}
+  .art div{display:flex;align-items:flex-end;gap:3px;height:58px;border-bottom:8px solid var(--wood);padding:0 6px}
+  .art i{display:block;width:16px;border-radius:2px 2px 0 0}
+  .feat{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .feat li{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 1px 0 var(--line)}
+  .feat b{display:block;font-size:18px}
+  .feat span{color:var(--mute)}
+  h2{font-size:20px;margin:28px 0 10px}
+  ol{padding-left:22px;margin:0}ol li{margin:4px 0}
+  .btns{display:flex;flex-direction:column;gap:10px;margin:26px 0 8px}
+  .btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;font:inherit;font-weight:800;text-decoration:none;border:0;cursor:pointer;width:100%}
+  .btn.main{background:var(--acc);color:var(--accInk)}
+  .btn.alt{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+  .btn:focus-visible,.lang:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+  .note{color:var(--mute);font-size:14px;text-align:center;min-height:1.5em}
+  footer{color:var(--mute);font-size:14px;margin-top:30px;text-align:center}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <img src="icons/icon-192.png" alt="">
+    <div><h1>Librairie</h1><p class="tag" data-fr="Ta bibliothèque en images" data-en="Your bookshelves, in pictures">Ta bibliothèque en images</p></div>
+    <button type="button" class="lang" id="lang" aria-label="English">EN</button>
+  </div>
+
+  <div class="art" aria-hidden="true">
+    <div><i style="height:80%;background:#2d4a7a"></i><i style="height:92%;background:#8b2e2e"></i><i style="height:70%;background:#1f5f5b"></i><i style="height:86%;background:#6b4c8a"></i><i style="height:76%;background:#a8642a"></i><i style="height:95%;background:#2f3d34"></i><i style="height:68%;background:#9a3f63"></i></div>
+    <div><i style="height:88%;background:#3a5f8f"></i><i style="height:74%;background:#7a6a2a"></i><i style="height:93%;background:#30303a"></i><i style="height:80%;background:#b5482f"></i><i style="height:70%;background:#4d6b3c"></i></div>
+  </div>
+
+  <p data-fr="Une petite appli pour savoir quels livres tu as et où ils sont rangés. Tu scannes le code-barres, la fiche se remplit toute seule (titre, auteur, couverture), et tu poses le livre sur la bonne étagère."
+     data-en="A small app to know which books you own and where they are. Scan the barcode, the record fills itself in (title, author, cover), then put the book on the right shelf.">Une petite appli pour savoir quels livres tu as et où ils sont rangés. Tu scannes le code-barres, la fiche se remplit toute seule (titre, auteur, couverture), et tu poses le livre sur la bonne étagère.</p>
+
+  <ul class="feat">
+    <li><b data-fr="Scanner" data-en="Scan">Scanner</b><span data-fr="La caméra lit les livres à la suite, sans clic. Déjà chez toi ? L'appli te montre l'étagère." data-en="The camera reads books one after another, no tapping. Already own it? The app shows you the shelf.">La caméra lit les livres à la suite, sans clic. Déjà chez toi ? L'appli te montre l'étagère.</span></li>
+    <li><b data-fr="Tes étagères en images" data-en="Your shelves in pictures">Tes étagères en images</b><span data-fr="Chaque meuble, chaque étagère, avec les couvertures. Retrouve un livre par titre ou par auteur." data-en="Every bookcase, every shelf, with the covers. Find a book by title or author.">Chaque meuble, chaque étagère, avec les couvertures. Retrouve un livre par titre ou par auteur.</span></li>
+    <li><b data-fr="Amis et prêts" data-en="Friends and loans">Amis et prêts</b><span data-fr="Regarde les bibliothèques de tes amis, demande-leur un livre, note à qui tu as prêté les tiens. Au retour, l'appli te dit où le ranger." data-en="Browse your friends' libraries, ask to borrow a book, keep track of who has yours. When it comes back, the app tells you where it goes.">Regarde les bibliothèques de tes amis, demande-leur un livre, note à qui tu as prêté les tiens. Au retour, l'appli te dit où le ranger.</span></li>
+    <li><b data-fr="Simple et discrète" data-en="Simple and private">Simple et discrète</b><span data-fr="Pas de publicité. Tes livres ne sont visibles que par toi, les personnes avec qui tu partages ta maison et tes amis (sauf les meubles que tu leur caches)." data-en="No ads. Your books are only visible to you, the people you share your home with, and your friends (except the bookcases you hide from them).">Pas de publicité. Tes livres ne sont visibles que par toi, les personnes avec qui tu partages ta maison et tes amis (sauf les meubles que tu leur caches).</span></li>
+  </ul>
+
+  <h2 data-fr="Pour commencer" data-en="Getting started">Pour commencer</h2>
+  <ol>
+    <li data-fr="Ouvre l'appli et crée ton compte avec ton e-mail." data-en="Open the app and create your account with your email.">Ouvre l'appli et crée ton compte avec ton e-mail.</li>
+    <li data-fr="Ajoute un meuble et son nombre d'étagères." data-en="Add a bookcase and how many shelves it has.">Ajoute un meuble et son nombre d'étagères.</li>
+    <li data-fr="Scanne tes livres. C'est tout." data-en="Scan your books. That's it.">Scanne tes livres. C'est tout.</li>
+  </ol>
+  <p class="tag" data-fr="Sur téléphone, installe-la depuis les Paramètres de l'appli (Android) ou avec Partager puis « Sur l'écran d'accueil » (iPhone)." data-en="On a phone, install it from the app's Settings (Android) or with Share then “Add to Home Screen” (iPhone).">Sur téléphone, installe-la depuis les Paramètres de l'appli (Android) ou avec Partager puis « Sur l'écran d'accueil » (iPhone).</p>
+
+  <div class="btns">
+    <a class="btn main" href="./" data-fr="Ouvrir l'appli" data-en="Open the app">Ouvrir l'appli</a>
+    <button type="button" class="btn alt" id="share" data-fr="Partager l'appli" data-en="Share the app">Partager l'appli</button>
+  </div>
+  <p class="note" id="note" role="status"></p>
+  <footer data-fr="Librairie · fait avec soin pour ranger ses livres" data-en="Librairie · made with care to keep books in order">Librairie · fait avec soin pour ranger ses livres</footer>
+</main>
+<script>
+(() => {
+  const KEY = 'lang';
+  const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  let lang = get() || ((navigator.language || 'fr').slice(0, 2).toLowerCase() === 'fr' ? 'fr' : 'en');
+  const msg = {
+    fr: { text: 'Ma bibliothèque en images : je scanne mes livres, je sais où ils sont rangés et je peux les prêter. Essaie Librairie :', copied: 'Lien copié. Colle-le dans un message.', manual: 'Copie ce lien : ', title: 'Librairie · À propos' },
+    en: { text: 'My bookshelves in pictures: I scan my books, know where they are and can lend them. Try Librairie:', copied: 'Link copied. Paste it in a message.', manual: 'Copy this link: ', title: 'Librairie · About' },
+  };
+  function apply() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-fr]').forEach((el) => { el.textContent = el.dataset[lang]; });
+    const b = document.getElementById('lang');
+    b.textContent = lang === 'fr' ? 'EN' : 'FR';
+    b.setAttribute('aria-label', lang === 'fr' ? 'English' : 'Français');
+    document.title = msg[lang].title;
+    document.getElementById('note').textContent = '';
+  }
+  document.getElementById('lang').addEventListener('click', () => {
+    lang = lang === 'fr' ? 'en' : 'fr';
+    try { localStorage.setItem(KEY, lang); } catch { /* facultatif */ }
+    apply();
+  });
+  // Lien partagé : cette page (elle explique l'appli avant d'ouvrir un compte).
+  const url = new URL('about.html', location.href).href;
+  document.getElementById('share').addEventListener('click', async () => {
+    const note = document.getElementById('note');
+    const m = msg[lang];
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Librairie', text: m.text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(`${m.text} ${url}`); note.textContent = m.copied; } catch { note.textContent = m.manual + url; }
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

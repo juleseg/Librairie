@@ -10,6 +10,7 @@
 - **Notifications dans l'appli** seulement (pas d'e-mail), vérifiées toutes les 2 minutes et au retour sur l'appli.
 - **« Lu »** : simple interrupteur discret sur la fiche d'un livre, privé.
 - **Administration** (Paramètres, administrateurs seulement) : trois volets, Introuvables, Comptes (chiffres par compte et totaux, sans le détail des livres), Annonce (message envoyé à tous les comptes dans l'onglet Amis).
+- Page publique **À propos** (`about.html`, FR et EN) à partager, avec bouton « Partager l'appli » ; accessible depuis la connexion et les Paramètres.
 - Migration `20261220100000_friends_loans.sql`, test `db/tests/06_friends_loans.sql`, module `js/ui/friends.js`.
 
 ## 0.10.0 — 20 décembre 2026

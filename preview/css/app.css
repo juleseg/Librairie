@@ -324,3 +324,5 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .kpi{background:var(--l-card);border-radius:12px;padding:10px;display:flex;flex-direction:column}
 .kpi b{font-size:22px;line-height:1.1}.kpi span{color:var(--l-mute);font-size:13px}
 .pill.warnp{background:#c0362c;color:#fff}
+.lib a.btn{text-decoration:none}
+.aboutlink{display:block;text-align:center;color:var(--muted);font-size:.9rem;padding:8px}

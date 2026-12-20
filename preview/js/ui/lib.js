@@ -388,6 +388,8 @@ function openSettings() {
     ${libs.length > 1 ? `<label class="fld">${t('home.activeLibrary')}<select id="libsel">${libs.map((l) => `<option value="${esc(l.id)}"${l.id === L.lib.id ? ' selected' : ''}>${esc(l.name)}${l.isOwner ? '' : ` (${esc(t('home.sharedBy', { name: l.ownerName }))})`}</option>`).join('')}</select></label>` : ''}
     <div class="col"><button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
     ${mode === 'prompt' ? `<button type="button" class="btn alt wide" id="b-install">${t('install.button')}</button>` : mode === 'ios' ? `<p class="hint">${t('install.ios')}</p>` : ''}
+    <button type="button" class="btn alt wide" id="b-shareapp">${t('about.share')}</button>
+    <a class="btn alt wide" href="about.html">${t('about.open')}</a>
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
     ${S.admin ? `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>` : ''}
     <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);
@@ -525,6 +527,12 @@ async function onClick(e) {
   if (tg.id === 'b-addroom') return openRoom(null);
   if (tg.id === 't-undo') { $('#toast').classList.remove('on'); const f = undoFn; undoFn = null; f?.(); return; }
   if (tg.id === 'b-share') { closeSheet(); document.body.classList.remove('in'); stopScan(); return ctx.openShare(L.lib); }
+  if (tg.id === 'b-shareapp') {
+    const url = new URL('about.html', location.href).href;
+    if (navigator.share) { try { await navigator.share({ title: 'Librairie', text: t('about.shareText'), url }); return; } catch (err) { if (err?.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(`${t('about.shareText')} ${url}`); toast(t('about.copied')); } catch { toast(url); }
+    return;
+  }
   if (tg.id === 'b-install') { if (await promptInstall()) toast(t('install.done')); return; }
   if (tg.id === 'b-logout') { closeSheet(); return logout(); }
   if (tg.id === 'b-done') return finishReorder();

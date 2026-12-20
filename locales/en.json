@@ -457,5 +457,10 @@
   "err.too_soon": "You already asked for it back today.",
   "err.no_account": "This person has no account: they can't be notified.",
   "err.bad_date": "Invalid loan date.",
-  "err.lend_who": "Pick a friend or type a name."
+  "err.lend_who": "Pick a friend or type a name.",
+  "about.share": "Share the app",
+  "about.open": "About the app",
+  "about.shareText": "My bookshelves in pictures: I scan my books, know where they are and can lend them. Try Librairie:",
+  "about.copied": "Link copied. Paste it in a message.",
+  "about.link": "What is Librairie?"
 }
