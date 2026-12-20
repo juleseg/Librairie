@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.11.1 — 20 décembre 2026
+
+- Barre du bas : **4 onglets et le scan au milieu** (Ma maison, Rechercher, [Scanner], Amis, Réglages). Les Paramètres passent de la roue dentée de Ma maison au 4e onglet « Réglages ».
+
 ## 0.11.0 — 20 décembre 2026 (amis et prêts)
 
 - Nouvel onglet **Amis** (4e bouton en bas, pastille rouge quand il y a du nouveau) : ajouter un ami par son e-mail (la demande attend s'il n'a pas encore de compte), accepter ou refuser, retirer un ami.

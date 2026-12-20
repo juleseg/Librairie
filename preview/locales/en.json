@@ -242,6 +242,7 @@
   "lib.tab.house": "My home",
   "lib.tab.scan": "Scan",
   "lib.tab.search": "Search",
+  "lib.tab.settings": "Settings",
   "lib.house": "My home",
   "lib.count.one": "{n} book",
   "lib.count.other": "{n} books",

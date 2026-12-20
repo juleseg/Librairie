@@ -94,9 +94,10 @@ function mount() {
     <div class="lm" id="lm"></div>
     <nav class="ln" aria-label="${esc(t('lib.nav'))}">
       <button type="button" id="n-house" data-go="house">${ICON.house}<span>${t('lib.tab.house')}</span></button>
-      <button type="button" id="n-scan" class="scanbtn" data-go="scan" aria-label="${esc(t('lib.tab.scan'))}">${ICON.scan}</button>
       <button type="button" id="n-search" data-go="search">${ICON.search}<span>${t('lib.tab.search')}</span></button>
+      <button type="button" id="n-scan" class="scanbtn" data-go="scan" aria-label="${esc(t('lib.tab.scan'))}">${ICON.scan}</button>
       <button type="button" id="n-friends" data-go="friends">${PEOPLE}<span>${t('friends.tab')}</span><i class="dot" hidden></i></button>
+      <button type="button" id="n-set">${ICON.gear}<span>${t('lib.tab.settings')}</span></button>
     </nav>
     <div class="veil" id="veil"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>
@@ -153,8 +154,7 @@ window.addEventListener('popstate', () => {
 const HIDDEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-3 3.4M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function houseView() {
   const title = L.lib.isPersonal || L.lib.isPersonal === undefined ? t('lib.house') : L.lib.name;
-  $('#lh').innerHTML = `<h1>${esc(title)}<span class="sub">${esc(t(L.items.length === 1 ? 'lib.count.one' : 'lib.count.other', { n: L.items.length }))}</span></h1>
-    <button type="button" class="ib" id="b-set" aria-label="${esc(t('lib.settings'))}">${ICON.gear}</button>`;
+  $('#lh').innerHTML = `<h1>${esc(title)}<span class="sub">${esc(t(L.items.length === 1 ? 'lib.count.one' : 'lib.count.other', { n: L.items.length }))}</span></h1>`;
   const un = L.unplaced();
   const later = un.length ? `<section class="later"><div class="hd"><span>${t('lib.later')}</span><span class="hint">${un.length}</span></div>
     <div class="strip">${un.map((i) => `<button type="button" data-open="${i.copyId}" aria-label="${esc(i.book.title)}">${cover(i.book, 'sm')}</button>`).join('')}</div></section>` : '';
@@ -518,7 +518,7 @@ async function onClick(e) {
   }
   if (tg.id === 'b-admin') { closeSheet(); return go('admin'); }
   if (d.go) { closeSheet(); return go(d.go); }
-  if (tg.id === 'b-set') return openSettings();
+  if (tg.id === 'n-set') return openSettings();   // 0.11.1 : Paramètres = 4e onglet (le scan est au milieu)
   if (tg.id === 'b-more') { $('#b-blurb .txt')?.classList.remove('clamp'); tg.remove(); return; }
   if (tg.id === 'b-back') { if (history.state?.lib === 'cabinet') history.back(); else go('house'); return; }
   if (tg.id === 'veil') return closeSheet();
