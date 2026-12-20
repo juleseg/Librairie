@@ -3,6 +3,7 @@
 import { repo } from '../data/repo.js';
 import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
+import { pushSupported, pushState, pushDismissed, dismissPush, enablePush } from '../push.js';
 import { cover, colorFor, hash } from './cover.js';
 import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, ICON } from './lib.js';
 
@@ -115,6 +116,17 @@ export async function friendsView(opts = {}) {
   h += profileCard();
   if (friends.length) h += `<p class="hint center">${t('friends.hideTip')}</p>`;
   lm.innerHTML = h;
+  pushInvite();
+}
+
+// Petite carte « Être prévenu sur ce téléphone » en haut de l'onglet, tant qu'on n'a ni accepté ni fermé.
+function pushInvite() {
+  if (!pushSupported() || pushDismissed()) return;
+  pushState().then((st) => {
+    if (st !== 'off' || S.view !== 'friends' || $('#f-push')) return;
+    $('#lm').insertAdjacentHTML('afterbegin', `<section class="fbox push" id="f-push"><div class="tx"><b>${t('push.cardTitle')}</b><i>${t('push.cardText')}</i></div>
+      <div class="ac"><button type="button" class="btn sm" id="f-pushon">${t('push.enable')}</button><button type="button" class="btn alt sm" id="f-pushno">${t('push.later')}</button></div></section>`);
+  });
 }
 // Mon profil : pseudo et code ami, à donner pour qu'on m'ajoute.
 const fmtCode = (c) => (c && c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c || '');
@@ -283,6 +295,16 @@ export function friendsClick(tg) {
   if (tg.id === 'f-addfriend' || tg.id === 'f-addfriend2') { openAddFriend(); return true; }
   if (tg.id === 'f-sharecode') { shareCode(); return true; }
   if (tg.id === 'f-setname') { openUsername(); return true; }
+  if (tg.id === 'f-pushno') { dismissPush(); $('#f-push')?.remove(); return true; }
+  if (tg.id === 'f-pushon') {
+    tg.disabled = true;
+    enablePush().then((st) => {
+      if (st === 'off') { tg.disabled = false; return; }   // fenêtre d'autorisation fermée sans choisir
+      $('#f-push')?.remove();
+      toast(t(st === 'on' ? 'push.on' : 'push.denied'));
+    }, (err) => { tg.disabled = false; toastError(err); });
+    return true;
+  }
   if (tg.id === 'f-retry') { F.loaded = false; friendsView(); return true; }
   if (tg.id === 'f-back') {
     if (history.state?.lib === S.view) history.back();   // le bouton Retour du téléphone fait pareil (lib.js)

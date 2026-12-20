@@ -183,3 +183,10 @@ Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `frien
 ## Pseudo et code ami (0.12.0, migration `20261220160000`)
 
 `profiles` : un code ami par compte (8 caractères sans 0/O/1/I/L, créé au premier appel de `my_profile`) et un pseudo facultatif (`set_username`, 3 à 20 caractères `[a-z0-9_.]`), tous deux uniques. `add_friend` accepte un e-mail, un pseudo ou un code ; par pseudo ou code, `user_not_found` si personne ne l'a. `friendships.addressee_email` est vide pour une demande par pseudo ou code ; `my_friends` ne renvoie l'e-mail que pour une demande que l'on a faite soi-même par e-mail.
+
+## Notifications sur le téléphone (0.13.0, migration `20261220180000`)
+
+- `private.vapid` : une seule ligne, la paire de clés VAPID du serveur, créée par le service de comptes au premier démarrage. Jamais lisible par l'appli, sauf la clé publique via `push_public_key()`.
+- `public.push_subscriptions` : un abonnement par appareil (`endpoint` fourni par le navigateur, clés `p256dh` et `auth`, langue `fr`/`en`). RLS sans droits : seulement `save_push_subscription(endpoint, p256dh, auth, lang)` (l'appareil passe au compte connecté) et `delete_push_subscription(endpoint)` (seulement le sien).
+- Déclencheur `notifications_push` sur `public.notifications` : `pg_notify('librairie_push', id)` si le destinataire a au moins un appareil abonné. Le service de comptes écoute ce canal, compose le texte (FR/EN) et envoie ; réponses 404/410 : abonnement effacé.
+- Sur Neon (GitHub Pages) : rien n'écoute et `push_public_key()` renvoie null ; l'appli n'affiche pas l'option.

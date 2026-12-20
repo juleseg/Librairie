@@ -481,5 +481,14 @@
   "err.user_not_found": "Aucun compte avec ce pseudo ou ce code. Vérifie l'orthographe.",
   "err.username_taken": "Ce pseudo est déjà pris, choisis-en un autre.",
   "err.bad_username": "Pseudo invalide : 3 à 20 caractères, lettres, chiffres, « _ » ou « . ».",
-  "err.friend_empty": "Saisis un e-mail, un pseudo ou un code ami."
+  "err.friend_empty": "Saisis un e-mail, un pseudo ou un code ami.",
+  "push.label": "Notifications sur ce téléphone",
+  "push.help": "Être prévenu des demandes d'ami, de prêt et de retour.",
+  "push.denied": "Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.",
+  "push.on": "C'est noté, tu seras prévenu ici.",
+  "push.cardTitle": "Être prévenu sur ce téléphone ?",
+  "push.cardText": "Une notification quand un ami te demande un livre, te le rend ou t'ajoute.",
+  "push.enable": "Activer",
+  "push.later": "Plus tard",
+  "err.push_unavailable": "Les notifications ne sont pas encore prêtes sur le serveur. Réessaie dans une minute."
 }

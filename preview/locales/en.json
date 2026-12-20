@@ -481,5 +481,14 @@
   "err.user_not_found": "No account with this username or code. Check the spelling.",
   "err.username_taken": "This username is taken, pick another one.",
   "err.bad_username": "Invalid username: 3 to 20 characters, letters, digits, \"_\" or \".\".",
-  "err.friend_empty": "Type an email, a username or a friend code."
+  "err.friend_empty": "Type an email, a username or a friend code.",
+  "push.label": "Notifications on this phone",
+  "push.help": "Get told about friend, loan and return requests.",
+  "push.denied": "Notifications are blocked for this site: allow them in your browser settings.",
+  "push.on": "Done, you'll be notified here.",
+  "push.cardTitle": "Get notified on this phone?",
+  "push.cardText": "A notification when a friend asks for a book, returns it or adds you.",
+  "push.enable": "Turn on",
+  "push.later": "Later",
+  "err.push_unavailable": "Notifications aren't ready on the server yet. Try again in a minute."
 }

@@ -248,6 +248,11 @@ export const repo = {
   }))),
   unreadCount: () => wrap(async () => Number(await neon.rpc('unread_count', {})) || 0),
   markNotificationsRead: () => wrap(() => neon.rpc('mark_notifications_read', {})),
+  // Notifications sur le téléphone (0.13.0, serveur seulement).
+  pushPublicKey: () => wrap(async () => (await neon.rpc('push_public_key', {})) || null),
+  savePushSubscription: ({ endpoint, p256dh, auth, lang }) => wrap(() =>
+    neon.rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_lang: lang })),
+  deletePushSubscription: (endpoint) => wrap(() => neon.rpc('delete_push_subscription', { p_endpoint: endpoint })),
   myReads: () => wrap(async () => (await neon.rpc('my_reads', {})) || []),
   setRead: (bookId, read) => wrap(() => neon.rpc('set_read', { p_book_id: bookId, p_read: !!read })),
   // Administration : comptes, chiffres, annonce.

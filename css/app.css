@@ -339,3 +339,9 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .fbox.me .code i{color:var(--l-mute);font-size:14px}
 .fbox.me .hint{margin:6px 0 10px}
 .fq .tx small{font-weight:600;color:var(--l-mute)}
+
+/* 0.13.0 : carte « Être prévenu sur ce téléphone » */
+.fbox.push { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fbox.push .tx { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; }
+.fbox.push .tx i { font-style: normal; color: var(--muted); font-size: .9em; }
+.fbox.push .ac { display: flex; gap: 6px; }
