@@ -8,6 +8,9 @@ export function toCode(e) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
   // Amis et prêts (0.11.0).
+  if (/user_not_found/.test(text)) return 'user_not_found';
+  if (/username_taken/.test(text)) return 'username_taken';
+  if (/bad_username/.test(text)) return 'bad_username';
   if (/not_friend/.test(text)) return 'not_friend';
   if (/self_friend/.test(text)) return 'self_friend';
   if (/already_lent/.test(text)) return 'already_lent';
@@ -198,13 +201,20 @@ export const repo = {
   }),
 
   // ---- Amis, prêts, demandes, notifications (0.11.0) : tout passe par des fonctions de la base ----
-  addFriend: (email) => wrap(async () => {
-    const e = String(email ?? '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('bad_email');
-    return neon.rpc('add_friend', { p_email: e });   // 'sent' | 'accepted' | 'already'
+  // Ajouter un ami par e-mail, pseudo (@facultatif) ou code ami (0.12.0).
+  addFriend: (who) => wrap(async () => {
+    const w = String(who ?? '').trim();
+    if (!w) throw bad('friend_empty');
+    if (/^[^@\s]+@/.test(w) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w)) throw bad('bad_email');
+    return neon.rpc('add_friend', { p_email: w });   // 'sent' | 'accepted' | 'already'
   }),
+  myProfile: () => wrap(async () => {
+    const r = ((await neon.rpc('my_profile', {})) || [])[0] || {};
+    return { code: r.friend_code || '', username: r.username || '' };
+  }),
+  setUsername: (name) => wrap(() => neon.rpc('set_username', { p_username: String(name ?? '').trim() })),
   myFriends: () => wrap(async () => ((await neon.rpc('my_friends', {})) || []).map((f) => ({
-    id: f.friendship_id, userId: f.user_id, name: f.name, email: f.email, state: f.state, since: f.since, books: f.books == null ? null : Number(f.books),
+    id: f.friendship_id, userId: f.user_id, name: f.name, email: f.email, username: f.username || '', state: f.state, since: f.since, books: f.books == null ? null : Number(f.books),
   }))),
   answerFriend: (id, accept) => wrap(() => neon.rpc('answer_friend', { p_friendship_id: id, p_accept: !!accept })),
   removeFriend: (id) => wrap(() => neon.rpc('remove_friend', { p_friendship_id: id })),
