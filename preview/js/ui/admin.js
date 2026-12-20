@@ -31,12 +31,56 @@ function checkBlock(isbn) {
   }).join('')}</ul>`;
 }
 
+// Trois volets : livres introuvables, comptes (et chiffres), annonce à tous.
+let tab = 'missing';
+let users = null;
+let stats = null;
+let usersError = null;
+async function loadUsers() {
+  try { [users, stats] = await Promise.all([repo.adminUsers(), repo.adminStats()]); usersError = null; } catch (e) { users = []; usersError = e.code || 'unknown'; }
+  if (S.view === 'admin') adminView();
+}
+const tabs = () => `<div class="tabs pad2">${['missing', 'users', 'announce'].map((k) => `<button type="button" data-atab="${k}" aria-pressed="${tab === k}">${t(`admin.tab.${k}`)}</button>`).join('')}</div>`;
+
+function usersView(lm) {
+  if (users === null) { lm.innerHTML = `${tabs()}<p class="hint pad"><span class="spin" aria-hidden="true"></span></p>`; loadUsers(); return; }
+  if (usersError) { lm.innerHTML = `${tabs()}<p class="err pad">${esc(errText(usersError))}</p>`; return; }
+  const k = (n, label) => `<div class="kpi"><b>${Number(n) || 0}</b><span>${label}</span></div>`;
+  lm.innerHTML = `${tabs()}<div class="kpis">${k(stats.users, t('admin.k.users'))}${k(stats.copies, t('admin.k.copies'))}${k(stats.books, t('admin.k.books'))}
+    ${k(stats.friendships, t('admin.k.friends'))}${k(stats.open_loans, t('admin.k.loans'))}${k(stats.pending_requests, t('admin.k.requests'))}${k(stats.missing_open, t('admin.k.missing'))}</div>
+    <p class="hint pad">${t('admin.usersHelp')}</p>
+    <ul class="adm">${users.map((u) => `<li><div class="l1"><b>${esc(u.name)}</b>${u.isAdmin ? `<span class="pill">${t('admin.isAdmin')}</span>` : ''}${u.verified ? '' : `<span class="pill warnp">${t('admin.unverified')}</span>`}</div>
+      <div class="hint">${esc(u.email)}</div>
+      <div class="hint">${esc(t('admin.userLine', { books: u.books, friends: u.friends, loans: u.loans }))}</div></li>`).join('')}</ul>`;
+}
+
+function announceView(lm) {
+  lm.innerHTML = `${tabs()}<form id="f-announce" class="pad" novalidate>
+    <p class="hint">${t('admin.announceHelp')}</p>
+    <label class="fld">${t('admin.announceField')}<textarea id="an-msg" maxlength="500" rows="4"></textarea></label>
+    <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('admin.announceSend')}</button></form>`;
+}
+
+export function adminSubmit(form) {
+  if (form.id !== 'f-announce') return false;
+  const msg = $('#an-msg').value.trim();
+  const box = $('#f-err');
+  if (!msg) { box.textContent = errText('bad_input'); box.hidden = false; return true; }
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true;
+  repo.adminAnnounce(msg).then((n) => { toast(t('admin.announced', { n })); $('#an-msg').value = ''; btn.disabled = false; },
+    (e) => { btn.disabled = false; box.textContent = errText(e.code || 'unknown'); box.hidden = false; });
+  return true;
+}
+
 export function adminView() {
   $('#lh').innerHTML = `<button type="button" class="ib" id="b-back" aria-label="${esc(t('lib.back'))}">${ICON.back}</button><h1>${t('admin.title')}</h1>`;
   const lm = $('#lm');
-  if (rows === null) { lm.innerHTML = `<p class="hint pad"><span class="spin" aria-hidden="true"></span></p>`; load(); return; }
+  if (tab === 'users') return usersView(lm);
+  if (tab === 'announce') return announceView(lm);
+  if (rows === null) { lm.innerHTML = `${tabs()}<p class="hint pad"><span class="spin" aria-hidden="true"></span></p>`; load(); return; }
   const open = rows.filter((r) => !r.resolved);
-  const head = `<p class="hint pad">${t('admin.help')}</p><p class="hint pad">${t('admin.sources')}</p>`;
+  const head = `${tabs()}<p class="hint pad">${t('admin.help')}</p><p class="hint pad">${t('admin.sources')}</p>`;
   if (loadError) { lm.innerHTML = `${head}<p class="err pad">${esc(errText(loadError))}</p>`; return; }
   if (!rows.length) { lm.innerHTML = `${head}<p class="pad">${t('admin.empty')}</p>`; return; }
   lm.innerHTML = `${head}<div class="pad"><b>${esc(t('admin.count', { n: open.length, total: rows.length }))}</b></div>
@@ -54,6 +98,7 @@ export function adminView() {
 
 export function adminClick(tg) {
   const d = tg.dataset;
+  if (d.atab) { tab = d.atab; if (tab === 'users') users = null; adminView(); return true; }
   if (d.recheck) {
     checks[d.recheck] = { running: true };
     adminView();
@@ -65,6 +110,6 @@ export function adminClick(tg) {
     repo.resolveMissing(d.resolve, d.to === '1').then(() => { toast(t('admin.saved')); load(); }, (e) => { tg.disabled = false; toastError(e); });
     return true;
   }
-  if (tg.id === 'b-back' && S.view === 'admin') { rows = null; go('house'); return true; }
+  if (tg.id === 'b-back' && S.view === 'admin') { rows = null; users = null; tab = 'missing'; go('house'); return true; }
   return false;
 }

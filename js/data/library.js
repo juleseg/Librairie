@@ -8,15 +8,29 @@ export function createLibrary(lib) {
   const L = {
     lib,
     rooms: [],       // [{ id, name, cabinets: [{ id, name, roomId, shelves: [{ id, number }] }] }]
-    items: [],       // [{ copyId, shelfId, position, createdAt, book }]
+    items: [],       // [{ copyId, shelfId, position, createdAt, book, loan }]  loan : prêt en cours ou null
+    reads: new Map(), // bookId → date de lecture (« Lu », propre au compte)
 
     async load() {
-      const { copies, books, tree } = await repo.loadMyBooks(lib.id);
+      const [{ copies, books, tree }, loans, reads] = await Promise.all([
+        repo.loadMyBooks(lib.id),
+        // Prêts et « Lu » : facultatifs (une base pas encore à jour ne bloque pas l'appli).
+        repo.libraryLoans(lib.id).catch(() => []),
+        repo.myReads().catch(() => []),
+      ]);
       const byId = new Map(books.map((b) => [b.id, b]));
+      const loanOf = new Map(loans.map((l) => [l.copyId, l]));
       L.rooms = tree.rooms;
       L.items = copies.filter((c) => byId.has(c.book_id)).map((c) => ({
         copyId: c.id, shelfId: c.shelf_id ?? null, position: c.position ?? null, createdAt: c.created_at, book: byId.get(c.book_id),
+        loan: loanOf.get(c.id) || null,
       }));
+      L.reads = new Map(reads.map((r) => [r.book_id, r.read_on]));
+    },
+    async reloadLoans() {
+      const loans = await repo.libraryLoans(lib.id);
+      const loanOf = new Map(loans.map((l) => [l.copyId, l]));
+      for (const it of L.items) it.loan = loanOf.get(it.copyId) || null;
     },
     async reloadTree() { L.rooms = (await repo.loadStructure(lib.id)).rooms; },
 
@@ -34,16 +48,19 @@ export function createLibrary(lib) {
     item(copyId) { return L.items.find((i) => i.copyId === copyId) || null; },
     findByIsbn(isbn) { return L.items.find((i) => i.book.isbn === isbn) || null; },
     // Livres d'une étagère, de gauche à droite : position, puis ordre d'ajout.
+    // Un livre prêté garde sa place mais n'est pas sur l'étagère (il est chez quelqu'un).
     onShelf(shelfId) {
       const big = Number.MAX_SAFE_INTEGER;
-      return L.items.filter((i) => i.shelfId === shelfId)
+      return L.items.filter((i) => i.shelfId === shelfId && !i.loan)
         .sort((a, b) => (a.position ?? big) - (b.position ?? big) || String(a.createdAt).localeCompare(String(b.createdAt)));
     },
     inCabinet(cabinetId) {
       const ids = new Set(L.cabinet(cabinetId)?.shelves.map((s) => s.id));
-      return L.items.filter((i) => ids.has(i.shelfId)).length;
+      return L.items.filter((i) => ids.has(i.shelfId) && !i.loan).length;
     },
-    unplaced() { return L.items.filter((i) => !i.shelfId || !L.place(i.shelfId)); },
+    unplaced() { return L.items.filter((i) => !i.loan && (!i.shelfId || !L.place(i.shelfId))); },
+    lent() { return L.items.filter((i) => i.loan).sort((a, b) => String(a.loan.lentOn).localeCompare(String(b.loan.lentOn))); },
+    isRead(bookId) { return L.reads.has(bookId); },
     nextPosition(shelfId) {
       return L.onShelf(shelfId).reduce((m, i) => Math.max(m, i.position ?? -1), -1) + 1;
     },
@@ -78,6 +95,25 @@ export function createLibrary(lib) {
         if (it && it.position !== position) { changes.push({ id, position }); it.position = position; }
       });
       if (changes.length) await repo.setPositions(changes);
+    },
+    // ---- Prêts ----
+    async lend(copyId, who) {
+      await repo.lendCopy(copyId, who);
+      await L.reloadLoans();
+    },
+    async giveBack(copyId) {
+      const it = L.item(copyId);
+      await repo.returnLoan(it.loan.id);
+      it.loan = null;
+    },
+    async setRead(bookId, read) {
+      await repo.setRead(bookId, read);
+      if (read) L.reads.set(bookId, new Date().toISOString().slice(0, 10)); else L.reads.delete(bookId);
+    },
+    async setHidden(cabinetId, hidden) {
+      await repo.setCabinetHidden(cabinetId, hidden);
+      const c = L.cabinet(cabinetId);
+      if (c) c.hidden = !!hidden;
     },
     // Pièce où créer un meuble quand les pièces sont masquées : la première, créée au besoin.
     async defaultRoom(name) {

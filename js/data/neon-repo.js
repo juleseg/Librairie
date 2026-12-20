@@ -29,8 +29,10 @@ export const neon = {
   // Rangement : pièces, armoires, étagères (la RLS ne renvoie que les lignes de mes librairies).
   selectRooms: (libraryId) => run(() =>
     client.from('rooms').select('id, name, sort_order').eq('library_id', libraryId).order('sort_order', { ascending: true })),
+  // hidden_from_friends (0.11.0) : relu sans cette colonne si la base n'est pas encore à jour.
   selectCabinets: (roomIds) => run(() =>
-    client.from('cabinets').select('id, room_id, name, sort_order, shelf_width_cm').in('room_id', roomIds).order('sort_order', { ascending: true })),
+    client.from('cabinets').select('id, room_id, name, sort_order, shelf_width_cm, hidden_from_friends').in('room_id', roomIds).order('sort_order', { ascending: true }))
+    .catch(() => run(() => client.from('cabinets').select('id, room_id, name, sort_order, shelf_width_cm').in('room_id', roomIds).order('sort_order', { ascending: true }))),
   selectShelves: (cabinetIds) => run(() =>
     client.from('shelves').select('id, cabinet_id, width_cm, sort_order').in('cabinet_id', cabinetIds).order('sort_order', { ascending: true })),
 

@@ -35,7 +35,8 @@ export function renderLogin(ctx, { notice = '' } = {}) {
     <form id="f">${emailField(getPending())}${passField(t('field.password'), 'current-password')}
     <button type="submit">${t('login.submit')}</button></form>
     <div class="stack"><button class="secondary" id="toSignup">${t('login.toSignup')}</button>
-    <button class="link" id="forgot">${t('login.forgot')}</button></div>`;
+    <button class="link" id="forgot">${t('login.forgot')}</button>
+    <a class="aboutlink" href="about.html">${t('about.link')}</a></div>`;
   if (notice) showMessage('ok', notice);
   else if (hasInvite()) showMessage('ok', t('invite.loginHint'));
   const f = app().querySelector('#f');

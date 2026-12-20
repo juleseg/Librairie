@@ -162,3 +162,20 @@ select id from neon_auth."user" where email = '<adresse du compte>';
 ```
 
 Catalogues interrogés à chaque scan : BnF (SRU `catalogue.bnf.fr/api/SRU`, CORS ouvert, sans clé), Open Library, Google Books (sans clé, quota limité). Autres catalogues étudiés, non branchés : Sudoc (bibliothèques universitaires, bon complément pour les livres français), ISBNdb (payant), Electre/Dilicom (professionnels, payants), Decitre, Fnac, Amazon (pas d'API ouverte).
+
+## Amis, prêts et notifications (0.11.0, migration `20261220100000`)
+
+Demande de Jules : rester très simple. Aucune de ces tables n'est lisible directement : tout passe par des fonctions `security definer` qui vérifient les droits (test `db/tests/06_friends_loans.sql`).
+
+| Table | Rôle |
+|---|---|
+| `friendships` | demande d'ami par e-mail (`addressee_email`), même sans compte ; `addressee` rempli quand le compte existe ou à l'acceptation ; `status` pending / accepted |
+| `cabinets.hidden_from_friends` | meuble caché : ni lui ni ses livres ne sont visibles des amis |
+| `loans` | prêt d'un exemplaire à un ami (`borrower`) ou à quelqu'un sans compte (`borrower_name` seul). L'exemplaire **garde son étagère et sa place** : prêté, il est seulement masqué des étagères par l'appli ; au retour il réapparaît où il était. Un seul prêt ouvert par exemplaire |
+| `loan_requests` | « Je peux te l'emprunter ? » d'un ami au propriétaire de la bibliothèque ; accepter crée le prêt |
+| `notifications` | notifications dans l'appli (pas d'e-mail) ; effacées après 180 jours une fois lues |
+| `reads` | « Lu » : une ligne par compte et par livre, privée |
+
+Ce que voit un ami : les bibliothèques dont l'autre est **propriétaire**, sauf les meubles cachés ; les livres non rangés sont visibles. Lecture seule.
+
+Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `friend_shelves`, `friend_books`, `lend_copy`, `return_loan`, `ask_return` (une fois par jour au plus), `library_loans`, `my_borrowed`, `request_loan`, `my_loan_requests`, `answer_loan_request`, `my_notifications`, `unread_count`, `mark_notifications_read`, `my_reads`, `set_read`. Administration : `admin_users` (chiffres seulement, jamais la liste des livres d'un compte), `admin_stats`, `admin_announce` (notification à tous les comptes).

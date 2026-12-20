@@ -7,6 +7,14 @@ export function toCode(e) {
   const text = `${e?.code ?? ''} ${e?.message ?? ''} ${e?.status ?? ''}`.toLowerCase();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
+  // Amis et prêts (0.11.0).
+  if (/not_friend/.test(text)) return 'not_friend';
+  if (/self_friend/.test(text)) return 'self_friend';
+  if (/already_lent/.test(text)) return 'already_lent';
+  if (/already_asked/.test(text)) return 'already_asked';
+  if (/too_soon/.test(text)) return 'too_soon';
+  if (/no_account/.test(text)) return 'no_account';
+  if (/bad_date/.test(text)) return 'bad_date';
   // Partage (étape 8) : messages à préfixe stable (migration 20261218100000). Avant « forbidden ».
   if (/owner_cannot_leave/.test(text)) return 'owner_cannot_leave';
   if (/already_member/.test(text)) return 'already_member';
@@ -146,7 +154,7 @@ export const repo = {
         rooms: rooms.map((r) => ({
           id: r.id, name: r.name,
           cabinets: cabinets.filter((c) => c.room_id === r.id).map((c) => ({
-            id: c.id, name: c.name, roomId: r.id, shelfWidth: Number(c.shelf_width_cm),
+            id: c.id, name: c.name, roomId: r.id, shelfWidth: Number(c.shelf_width_cm), hidden: !!c.hidden_from_friends,
             shelves: shelves.filter((s) => s.cabinet_id === c.id).map((s) => ({
               // number = sort_order (1, 2, 3…) : le nom affiché est calculé par l'interface, jamais lu en base.
               id: s.id, number: s.sort_order, width: Number(s.width_cm),
@@ -188,6 +196,56 @@ export const repo = {
     if (!KINDS[kind]) throw bad('unknown');
     touched(await neon.deleteRow(KINDS[kind].table, id));
   }),
+
+  // ---- Amis, prêts, demandes, notifications (0.11.0) : tout passe par des fonctions de la base ----
+  addFriend: (email) => wrap(async () => {
+    const e = String(email ?? '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('bad_email');
+    return neon.rpc('add_friend', { p_email: e });   // 'sent' | 'accepted' | 'already'
+  }),
+  myFriends: () => wrap(async () => ((await neon.rpc('my_friends', {})) || []).map((f) => ({
+    id: f.friendship_id, userId: f.user_id, name: f.name, email: f.email, state: f.state, since: f.since, books: f.books == null ? null : Number(f.books),
+  }))),
+  answerFriend: (id, accept) => wrap(() => neon.rpc('answer_friend', { p_friendship_id: id, p_accept: !!accept })),
+  removeFriend: (id) => wrap(() => neon.rpc('remove_friend', { p_friendship_id: id })),
+  // Bibliothèque d'un ami (lecture seule) : meubles visibles et livres.
+  friendLibrary: (userId) => wrap(async () => {
+    const [shelves, books] = await Promise.all([neon.rpc('friend_shelves', { p_friend: userId }), neon.rpc('friend_books', { p_friend: userId })]);
+    return { shelves: shelves || [], books: books || [] };
+  }),
+  setCabinetHidden: (cabinetId, hidden) => wrap(async () => {
+    touched(await neon.updateRow('cabinets', cabinetId, { hidden_from_friends: !!hidden }));
+  }),
+  libraryLoans: (libraryId) => wrap(async () => ((await neon.rpc('library_loans', { p_library_id: libraryId })) || []).map((l) => ({
+    id: l.loan_id, copyId: l.copy_id, borrower: l.borrower, name: l.borrower_name, lentOn: l.lent_on, returnAsked: l.return_asked,
+  }))),
+  lendCopy: (copyId, { friendId = null, name = null, date = null } = {}) => wrap(() =>
+    neon.rpc('lend_copy', { p_copy_id: copyId, p_friend: friendId, p_name: name, p_date: date })),
+  returnLoan: (loanId) => wrap(() => neon.rpc('return_loan', { p_loan_id: loanId })),
+  askReturn: (loanId, message = null) => wrap(() => neon.rpc('ask_return', { p_loan_id: loanId, p_message: message })),
+  myBorrowed: () => wrap(async () => ((await neon.rpc('my_borrowed', {})) || []).map((l) => ({
+    id: l.loan_id, lender: l.lender, lenderName: l.lender_name, lentOn: l.lent_on,
+    book: { id: l.book_id, isbn: l.isbn, title: l.title, authors: l.authors || [], cover_url: l.cover_url },
+  }))),
+  requestLoan: (copyId, message = null) => wrap(() => neon.rpc('request_loan', { p_copy_id: copyId, p_message: message })),
+  myLoanRequests: () => wrap(async () => ((await neon.rpc('my_loan_requests', {})) || []).map((q) => ({
+    id: q.request_id, incoming: !!q.incoming, copyId: q.copy_id, other: q.other, otherName: q.other_name, message: q.message,
+    createdAt: q.created_at, lent: !!q.lent, book: { id: q.book_id, isbn: q.isbn, title: q.title, authors: q.authors || [], cover_url: q.cover_url },
+  }))),
+  answerLoanRequest: (id, accept) => wrap(() => neon.rpc('answer_loan_request', { p_request_id: id, p_accept: !!accept })),
+  notifications: () => wrap(async () => ((await neon.rpc('my_notifications', {})) || []).map((n) => ({
+    id: n.id, kind: n.kind, actor: n.actor_name, book: n.book_title, refId: n.ref_id, message: n.message, at: n.created_at, read: !!n.read,
+  }))),
+  unreadCount: () => wrap(async () => Number(await neon.rpc('unread_count', {})) || 0),
+  markNotificationsRead: () => wrap(() => neon.rpc('mark_notifications_read', {})),
+  myReads: () => wrap(async () => (await neon.rpc('my_reads', {})) || []),
+  setRead: (bookId, read) => wrap(() => neon.rpc('set_read', { p_book_id: bookId, p_read: !!read })),
+  // Administration : comptes, chiffres, annonce.
+  adminUsers: () => wrap(async () => ((await neon.rpc('admin_users', {})) || []).map((u) => ({
+    id: u.user_id, name: u.name, email: u.email, verified: !!u.verified, isAdmin: !!u.is_admin, books: Number(u.books), friends: Number(u.friends), loans: Number(u.loans),
+  }))),
+  adminStats: () => wrap(async () => ((await neon.rpc('admin_stats', {})) || [])[0] || {}),
+  adminAnnounce: (message) => wrap(() => neon.rpc('admin_announce', { p_message: message })),
 
   // Livres introuvables : signalement par l'utilisateur, liste et suivi pour l'administrateur.
   reportMissing: (isbn, note = null) => wrap(async () => { await neon.rpc('report_missing', { p_isbn: isbn, p_note: note }); }),
