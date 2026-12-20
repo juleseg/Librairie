@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.11.0 — 20 décembre 2026 (amis et prêts)
+
+- Nouvel onglet **Amis** (4e bouton en bas, pastille rouge quand il y a du nouveau) : ajouter un ami par son e-mail (la demande attend s'il n'a pas encore de compte), accepter ou refuser, retirer un ami.
+- **Bibliothèque d'un ami**, en lecture seule : ses meubles, ses étagères, ses livres, avec une recherche. « Demander à {ami} » sur un livre, avec un petit mot facultatif.
+- **Cacher un meuble** à ses amis : interrupteur « Caché à mes amis » dans les réglages du meuble (icône d'œil barré sur la carte du meuble).
+- **Prêter** un livre depuis sa fiche : à un ami ou à quelqu'un sans compte (un prénom), avec la date du prêt. Le livre sort des étagères et apparaît dans « Prêtés » sur Ma maison ; sa place est gardée. « Il est rendu » (sur la fiche ou en scannant le livre) le remet à sa place et montre l'étagère. « Demander le retour » prévient l'ami (une fois par jour au plus).
+- **Demandes d'emprunt** reçues : « Prêter » (le prêt est créé) ou « Pas maintenant ». Emprunts en cours visibles dans l'onglet Amis.
+- **Notifications dans l'appli** seulement (pas d'e-mail), vérifiées toutes les 2 minutes et au retour sur l'appli.
+- **« Lu »** : simple interrupteur discret sur la fiche d'un livre, privé.
+- **Administration** (Paramètres, administrateurs seulement) : trois volets, Introuvables, Comptes (chiffres par compte et totaux, sans le détail des livres), Annonce (message envoyé à tous les comptes dans l'onglet Amis).
+- Migration `20261220100000_friends_loans.sql`, test `db/tests/06_friends_loans.sql`, module `js/ui/friends.js`.
+
 ## 0.10.0 — 20 décembre 2026
 
 - Fiche d'un livre : **résumé (4e de couverture)**, éditeur, année et collection, cherchés à l'ouverture de la fiche : BnF (notice UNIMARC, zone 330, résumé de l'éditeur souvent fourni par Electre), puis Open Library (description de l'œuvre), puis Google Books. Rien n'est ajouté à la base ; le résultat est gardé dans le navigateur. Résumé long replié avec « Lire la suite ». Module `js/books/details.js`.
