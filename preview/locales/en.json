@@ -344,5 +344,10 @@
   "admin.web": "Web",
   "admin.saved": "Saved.",
   "field.showPassword": "Show password",
-  "field.hidePassword": "Hide password"
+  "field.hidePassword": "Hide password",
+  "lib.blurb": "Summary",
+  "lib.blurb.loading": "Looking for the summary…",
+  "lib.blurb.none": "No summary found for this book.",
+  "lib.blurb.more": "Read more",
+  "lib.blurb.source": "Summary: {name}"
 }

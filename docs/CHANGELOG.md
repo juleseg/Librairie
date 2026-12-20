@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.10.0 — 20 décembre 2026
+
+- Fiche d'un livre : **résumé (4e de couverture)**, éditeur, année et collection, cherchés à l'ouverture de la fiche : BnF (notice UNIMARC, zone 330, résumé de l'éditeur souvent fourni par Electre), puis Open Library (description de l'œuvre), puis Google Books. Rien n'est ajouté à la base ; le résultat est gardé dans le navigateur. Résumé long replié avec « Lire la suite ». Module `js/books/details.js`.
+
 ## 0.9.1 — 19 décembre 2026
 
 - Bouton « œil » sur les champs mot de passe (connexion, inscription, nouveau mot de passe) pour afficher ou masquer ce qui est tapé.
