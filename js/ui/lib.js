@@ -10,6 +10,7 @@ import { normalize } from '../domain/books.js';
 import { installMode, promptInstall } from '../pwa.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { adminView, adminClick } from './admin.js';
+import { bookDetails } from '../books/details.js';
 import { SHELF_COUNT } from '../domain/shelves.js';
 
 let ctx = null;
@@ -318,7 +319,8 @@ export function openBook(copyId, confirmDel = false) {
   const b = it.book;
   const p = L.place(it.shelfId);
   const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
-  openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div></div></div>
+  openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div><div class="meta" id="b-pub"></div></div></div>
+    <div class="blurb" id="b-blurb" data-isbn="${esc(b.isbn || '')}">${b.isbn ? `<p class="hint"><span class="spin" aria-hidden="true"></span>${t('lib.blurb.loading')}</p>` : ''}</div>
     <div class="where">${esc(where(it))}</div>${p ? `<div class="gap">${mini(p.cabinet, it.copyId)}</div>` : ''}
     <div class="row2">${p ? `<button type="button" class="btn" data-see="${it.copyId}">${t('lib.see')}</button>` : ''}
       <button type="button" class="btn${p ? ' alt' : ''}" data-place="${it.copyId}">${t(p ? 'lib.move' : 'lib.place')}</button></div>
@@ -326,6 +328,21 @@ export function openBook(copyId, confirmDel = false) {
     ${confirmDel
     ? `<p>${esc(t('lib.remove.confirm', { title: b.title }))}</p><div class="row2"><button type="button" class="btn warn" data-del="${it.copyId}">${t('lib.remove.yes')}</button><button type="button" class="btn alt" data-open="${it.copyId}">${t('lib.no')}</button></div>`
     : `<div class="row2"><button type="button" class="btn alt" data-askdel="${it.copyId}">${t('lib.remove')}</button></div>`}`);
+  if (b.isbn) showDetails(b.isbn);
+}
+
+// Résumé (4e de couverture), éditeur, année, collection : chargés après l'ouverture de la fiche.
+async function showDetails(isbn) {
+  const d = await bookDetails(isbn);
+  const box = $('#b-blurb');
+  if (!box || box.dataset.isbn !== isbn) return;   // fiche fermée ou autre livre entre-temps
+  const pub = [d.publisher, d.year, d.collection].filter(Boolean).join(' · ');
+  if (pub) $('#b-pub').textContent = pub;
+  if (!d.summary) { box.innerHTML = `<p class="hint">${t('lib.blurb.none')}</p>`; return; }
+  const long = d.summary.length > 420;
+  box.innerHTML = `<div class="sec">${t('lib.blurb')}</div><p class="txt${long ? ' clamp' : ''}">${esc(d.summary).replace(/\n\n/g, '<br><br>')}</p>
+    ${long ? `<button type="button" class="link" id="b-more">${t('lib.blurb.more')}</button>` : ''}
+    <p class="hint src">${esc(t('lib.blurb.source', { name: t(`source.${d.summarySource}`) }))}</p>`;
 }
 
 function openSettings() {
@@ -456,6 +473,7 @@ async function onClick(e) {
   if (tg.id === 'b-admin') { closeSheet(); return go('admin'); }
   if (d.go) { closeSheet(); return go(d.go); }
   if (tg.id === 'b-set') return openSettings();
+  if (tg.id === 'b-more') { $('#b-blurb .txt')?.classList.remove('clamp'); tg.remove(); return; }
   if (tg.id === 'b-back') { if (history.state?.lib === 'cabinet') history.back(); else go('house'); return; }
   if (tg.id === 'veil') return closeSheet();
   if (tg.id === 'b-edit') return openEditCabinet(S.cabinetId);

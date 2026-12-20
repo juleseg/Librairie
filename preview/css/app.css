@@ -269,3 +269,11 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .pw input{padding-right:52px}
 .pw .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;margin:0;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:8px;box-shadow:none}
 .pw .pw-eye:hover{color:var(--fg)}
+
+/* Fiche d'un livre : résumé (4e de couverture) */
+.lib .blurb{margin:4px 0 12px}
+.lib .blurb .txt{margin:6px 0 0;line-height:1.5;white-space:normal}
+.lib .blurb .txt.clamp{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.lib .blurb .link{color:var(--l-acc);text-decoration:underline;padding:6px 0;font-weight:600}
+.lib .blurb .src{margin:4px 0 0;font-size:.8em}
+.lib .blurb .hint{display:flex;align-items:center;gap:8px}

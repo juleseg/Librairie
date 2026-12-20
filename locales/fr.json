@@ -344,5 +344,10 @@
   "admin.web": "Web",
   "admin.saved": "Enregistré.",
   "field.showPassword": "Afficher le mot de passe",
-  "field.hidePassword": "Masquer le mot de passe"
+  "field.hidePassword": "Masquer le mot de passe",
+  "lib.blurb": "Résumé",
+  "lib.blurb.loading": "Recherche du résumé…",
+  "lib.blurb.none": "Pas de résumé trouvé pour ce livre.",
+  "lib.blurb.more": "Lire la suite",
+  "lib.blurb.source": "Résumé : {name}"
 }

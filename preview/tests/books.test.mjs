@@ -112,3 +112,11 @@ test('Fusion : BnF en premier pour un livre français, compléments des autres',
   assert.deepEqual(b, { title: 'En vacances', authors: ['Erroc'], pages: 48, cover_url: 'https://books.google.com/x', source: 'bnf', isbn: '9782818909775' });
   assert.equal(await merge('9782818909775', { bnf: null }), null);
 });
+
+import { parseUnimarc } from '../js/books/details.js';
+test('Détail : notice UNIMARC BnF → résumé, éditeur, année, collection', () => {
+  const f = (tag, subs) => `<mxc:datafield tag="${tag}" ind1=" " ind2=" ">${subs.map(([c, v]) => `<mxc:subfield code="${c}">${v}</mxc:subfield>`).join('')}</mxc:datafield>`;
+  const xml = `<mxc:record>${f('210', [['a', 'Paris'], ['c', 'Gallimard'], ['d', 'DL 1971']])}${f('225', [['a', 'Folio'], ['v', '2']])}${f('330', [['a', 'Un homme tue un Arabe &amp; ne pleure pas.'], ['2', 'Electre']])}</mxc:record>`;
+  assert.deepEqual(parseUnimarc(xml), { summary: 'Un homme tue un Arabe & ne pleure pas.', publisher: 'Gallimard', year: '1971', collection: 'Folio, n° 2' });
+  assert.deepEqual(parseUnimarc('<mxc:record></mxc:record>'), { summary: null, publisher: null, year: null, collection: null });
+});
