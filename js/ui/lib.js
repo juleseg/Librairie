@@ -74,7 +74,7 @@ export async function renderLib(c, lib, opts = {}) {
   if (!L || L.lib.id !== lib.id || opts.reload) {
     document.body.classList.add('in');
     app().innerHTML = `<p class="loading">${t('common.loading')}</p>`;
-    L = createLibrary(lib);
+    L = createLibrary(lib, (c.libraries || []).filter((x) => x.sharedSpace));
     try { await L.load(); } catch (e) {
       L = null;
       app().innerHTML = `<div class="msg error" role="alert">${esc(errText(e.code))}</div>
@@ -167,7 +167,8 @@ function houseView() {
   const un = L.unplaced();
   const later = un.length ? `<section class="later"><div class="hd"><span>${t('lib.later')}</span><span class="hint">${un.length}</span></div>
     <div class="strip">${un.map((i) => `<button type="button" data-open="${i.copyId}" aria-label="${esc(i.book.title)}">${cover(i.book, 'sm')}</button>`).join('')}</div></section>` : '';
-  const card = (c) => `<button type="button" class="card" data-cabinet="${c.id}">${mini(c)}<b>${esc(c.name)}${c.hidden ? ` <span class="hid" title="${esc(t('friends.hiddenBadge'))}">${HIDDEN}</span>` : ''}</b>
+  const sharedOf = (c) => L.room(c.roomId)?.shared;
+  const card = (c) => `<button type="button" class="card" data-cabinet="${c.id}">${mini(c)}<b>${esc(c.name)}${c.hidden ? ` <span class="hid" title="${esc(t('friends.hiddenBadge'))}">${HIDDEN}</span>` : ''}${sharedOf(c) ? ` <span class="hid shr" title="${esc(t('share.with', { names: sharedOf(c).with }))}">${PEOPLE}</span>` : ''}</b>
     <i>${esc(t(L.inCabinet(c.id) === 1 ? 'lib.count.one' : 'lib.count.other', { n: L.inCabinet(c.id) }))} · ${esc(t(c.shelves.length === 1 ? 'structure.count.shelves.one' : 'structure.count.shelves.other', { n: c.shelves.length }))}</i></button>`;
   const add = `<button type="button" class="card add" id="b-add">+ ${t('lib.cabinet')}</button>`;
   let body;
@@ -176,7 +177,11 @@ function houseView() {
       <h2>${t('lib.empty.title')}</h2><p>${t('lib.empty.help')}</p>
       <button type="button" class="btn" id="b-add">${t('lib.addCabinet')}</button></div>`;
   } else if (roomsOn()) {
-    body = L.rooms.map((r, n) => `<div class="room">${esc(r.name)}</div><div class="cards">${r.cabinets.map(card).join('')}${n === L.rooms.length - 1 ? add : ''}</div>`).join('');
+    // Le « + Meuble » va après ma dernière pièce ; les pièces partagées suivent, avec leurs amis.
+    const own = L.rooms.filter((r) => !r.shared);
+    const lastOwn = own.length ? own[own.length - 1] : L.rooms[L.rooms.length - 1];
+    body = L.rooms.map((r) => `<div class="room">${esc(r.name)}${r.shared ? ` <span class="shr">${esc(t('share.with', { names: r.shared.with }))}</span>` : ''}</div>
+      <div class="cards">${r.cabinets.map(card).join('')}${r === lastOwn ? add : ''}</div>`).join('');
   } else {
     body = `<div class="cards">${L.cabinets().map(card).join('')}${add}</div>`;
   }
@@ -344,6 +349,7 @@ export function openBook(copyId, confirmDel = false) {
   const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div><div class="meta" id="b-pub"></div></div></div>
     <div class="blurb" id="b-blurb" data-isbn="${esc(b.isbn || '')}">${b.isbn ? `<p class="hint"><span class="spin" aria-hidden="true"></span>${t('lib.blurb.loading')}</p>` : ''}</div>
+    ${L.ownerName(it) ? `<p class="hint">${esc(t('share.bookOf', { name: L.ownerName(it) }))}</p>` : ''}
     ${it.loan ? loanBlock(it, p) : `<div class="where">${esc(where(it))}</div>${p ? `<div class="gap">${mini(p.cabinet, it.copyId)}</div>` : ''}
     <div class="row2">${p ? `<button type="button" class="btn" data-see="${it.copyId}">${t('lib.see')}</button>` : ''}
       <button type="button" class="btn${p ? ' alt' : ''}" data-place="${it.copyId}">${t(p ? 'lib.move' : 'lib.place')}</button>
@@ -423,7 +429,11 @@ function stepper(n) {
   stepN = n;
   return `<div class="fld"><span>${t('lib.shelves')}</span><div class="step"><button type="button" class="sq" data-n="-1" aria-label="${esc(t('lib.less'))}">−</button><b id="step-n">${n}</b><button type="button" class="sq" data-n="1" aria-label="${esc(t('lib.moreOne'))}">+</button></div></div>`;
 }
-const roomSelect = (sel) => (roomsOn() && L.rooms.length ? `<label class="fld">${t('lib.room')}<select id="f-room">${L.rooms.map((r) => `<option value="${r.id}"${r.id === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>` : '');
+// En modification, un meuble ne change de pièce qu'à l'intérieur de sa librairie (le partage le déplace ailleurs).
+const roomSelect = (sel, sameLib = null) => {
+  const rooms = sameLib ? L.rooms.filter((r) => r.libId === sameLib) : L.rooms;
+  return roomsOn() && rooms.length ? `<label class="fld">${t('lib.room')}<select id="f-room">${rooms.map((r) => `<option value="${r.id}"${r.id === sel ? ' selected' : ''}>${esc(r.name)}${r.shared ? ` (${esc(t('share.short'))})` : ''}</option>`).join('')}</select></label>` : '';
+};
 
 function openAddCabinet() {
   openSheet(`<h2>${t('lib.addCabinet')}</h2><form id="f-add" novalidate>
@@ -441,14 +451,78 @@ function openEditCabinet(id, confirmDel = false) {
   if (!c) return closeSheet();
   openSheet(`<h2>${esc(c.name)}</h2><form id="f-edit" data-id="${c.id}" novalidate>
     <label class="fld">${t('structure.field.name')}<input id="f-name" maxlength="100" autocomplete="off" value="${esc(c.name)}"></label>
-    ${roomSelect(c.roomId)}${stepper(c.shelves.length)}<p class="err" id="f-err" hidden></p>
+    ${roomSelect(c.roomId, L.room(c.roomId)?.libId)}${stepper(c.shelves.length)}<p class="err" id="f-err" hidden></p>
     <button type="submit" class="btn wide">${t('structure.save')}</button></form>
     <div class="tg"><div>${t('friends.hide')}<small>${t('friends.hideHelp')}</small></div>
       <button type="button" class="sw" role="switch" data-hide="${c.id}" aria-checked="${!!c.hidden}" aria-label="${esc(t('friends.hide'))}"></button></div>
+    ${shareBlock(c)}
     <div class="sec">${t('lib.more')}</div>
     ${confirmDel
     ? `<p>${esc(t('structure.confirmDelete', { name: c.name }))}</p><div class="row2"><button type="button" class="btn warn" data-delcab="${c.id}">${t('structure.confirmYes')}</button><button type="button" class="btn alt" data-editcab="${c.id}">${t('lib.no')}</button></div>`
     : `<button type="button" class="btn alt wide" data-askdelcab="${c.id}">${t('lib.cabinet.delete')}</button>`}`);
+}
+
+// ---------- Meubles partagés (0.17.0) ----------
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function shareBlock(c) {
+  const sh = L.room(c.roomId)?.shared;
+  if (!sh) {
+    if (!L.lib.isOwner) return '';
+    return `<div class="sec">${t('share.title')}</div><p class="hint">${t('share.help')}</p>
+      <button type="button" class="btn alt wide" data-sharecab="${c.id}">${PEOPLE} ${t('share.button')}</button>`;
+  }
+  return `<div class="sec">${t('share.title')}</div><p><b>${esc(cap(t('share.with', { names: sh.with })))}</b></p><p class="hint">${t('share.sharedHelp')}</p>
+    <div class="row2"><button type="button" class="btn alt" data-sharecab="${c.id}">${t('share.more')}</button>
+    <button type="button" class="btn alt" data-askunshare="${c.id}">${t('share.stop')}</button></div>`;
+}
+
+let friendsCache = null;
+async function openShareCabinet(id) {
+  const c = L.cabinet(id);
+  if (!c) return;
+  openSheet(`<h2>${esc(t('share.pickTitle', { name: c.name }))}</h2><p class="hint"><span class="spin" aria-hidden="true"></span></p>`);
+  try { friendsCache = (await repo.myFriends()).filter((f) => f.state === 'friend'); } catch (err) { return toastError(err); }
+  const room = L.room(c.roomId);
+  const already = new Set((room?.shared?.with || '').split(', '));
+  const list = friendsCache.filter((f) => !already.has(f.name));
+  const whole = room && !room.shared && room.cabinets.length > 1 && roomsOn();
+  openSheet(`<h2>${esc(t('share.pickTitle', { name: c.name }))}</h2>
+    ${list.length ? `<p class="hint">${t('share.pickHelp')}</p>
+      ${whole ? `<div class="tg"><div>${esc(t('share.wholeRoom', { room: room.name }))}<small>${esc(t('share.wholeRoomHelp', { n: room.cabinets.length }))}</small></div>
+        <button type="button" class="sw" role="switch" id="sh-room" aria-checked="false" aria-label="${esc(t('share.wholeRoom', { room: room.name }))}"></button></div>` : ''}
+      <div class="col">${list.map((f) => `<button type="button" class="btn alt wide" data-sharewith="${esc(f.userId)}" data-cab="${c.id}">${esc(f.name)}</button>`).join('')}</div>`
+    : `<p class="hint">${t('share.noFriends')}</p><button type="button" class="btn wide" data-go="friends">${t('friends.tab')}</button>`}`);
+}
+
+// Après un partage : la liste de mes librairies change (lieu partagé créé ou supprimé) ; on recharge tout.
+async function reloadSpaces() {
+  ctx.libraries = await repo.loadLibraries(t('home.defaultLibraryName'));
+  L.spaces = ctx.libraries.filter((x) => x.sharedSpace);
+  await L.load();
+}
+
+async function doShare(btn) {
+  const c = L.cabinet(btn.dataset.cab);
+  const whole = $('#sh-room')?.getAttribute('aria-checked') === 'true';
+  const name = btn.textContent.trim();
+  return busy(btn, async () => {
+    try {
+      if (whole) await repo.shareRoom(c.roomId, btn.dataset.sharewith);
+      else await repo.shareCabinet(c.id, btn.dataset.sharewith);
+      await reloadSpaces();
+    } catch (err) { return toastError(err); }
+    closeSheet(); render();
+    toast(t(whole ? 'share.doneRoom' : 'share.done', { name }));
+  });
+}
+
+async function doUnshare(btn) {
+  const c = L.cabinet(btn.dataset.unshare);
+  return busy(btn, async () => {
+    try { await repo.unshareCabinet(c.id); await reloadSpaces(); } catch (err) { return toastError(err); }
+    closeSheet(); go('house');
+    toast(t('share.stopped', { name: c.name }));
+  });
 }
 
 // ---------- Ordre des meubles (0.14.0) : flèches, ou A → Z d'un coup, pièce par pièce ----------
@@ -602,6 +676,15 @@ async function onClick(e) {
     return toast(t(on ? 'friends.bookHidden' : 'friends.bookShown'));
   }
   if (tg.id === 'b-order') return openOrder();
+  if (d.sharecab) return openShareCabinet(d.sharecab);
+  if (d.sharewith) return doShare(tg);
+  if (tg.id === 'sh-room') return tg.setAttribute('aria-checked', String(tg.getAttribute('aria-checked') !== 'true'));
+  if (d.askunshare) {
+    const c = L.cabinet(d.askunshare);
+    return openSheet(`<h2>${esc(t('share.stop'))}</h2><p>${esc(t('share.stopConfirm', { name: c.name }))}</p>
+      <div class="row2"><button type="button" class="btn warn" data-unshare="${c.id}">${t('share.stopYes')}</button><button type="button" class="btn alt" data-editcab="${c.id}">${t('lib.no')}</button></div>`);
+  }
+  if (d.unshare) return doUnshare(tg);
   if (d.az) return sortCabinets(d.az);
   if (d.up || d.down) return moveCabinet(d.up || d.down, d.up ? -1 : 1);
   if (tg.id === 'b-import') return openImport();

@@ -139,6 +139,8 @@ Le schéma n'utilise ni fonctions Neon, ni Realtime, ni stockage. Il dépend de 
 
 `db/tests/03_shelves_numbering.sql` : création d'une armoire de 4 étagères (numéros 1 à 4, noms, largeur commune), valeurs par défaut (5 étagères, 80 cm), bornes refusées (0, 31, largeur 0 ou 501, nom vide), ajout de 2 étagères, retrait d'une étagère vide, retrait refusé avec le numéro des étagères qui contiennent des livres, suppression directe refusée pour une étagère qui n'est pas la dernière ou qui contient un livre, numéro et nom imposés par la base, maximum de 30, suppression d'une armoire (refusée avec livres, acceptée sans), autre compte refusé. Le test lance `perform auth.user_id()` en premier pour charger l'extension JWT de la session. Les tests 01 et 02 ont été adaptés à la numérotation (numéro non modifiable, armoire avec livre).
 
+`db/tests/10_friend_settings.sql` (0.15.0) et `db/tests/11_shared_cabinets.sql` (0.17.0) : voir les sections correspondantes plus bas.
+
 `db/tests/09_hide_books.sql` (0.14.0) : un livre caché (`copies.hidden_from_friends`) disparaît de `friend_books` et du nombre de livres de `my_friends`, ne peut pas être demandé en prêt, et seul le propriétaire peut le cacher.
 
 **En local** (Postgres nu, Neon simulé par `00_stub_neon.sql`, qui crée aussi les 3 comptes) :
@@ -201,3 +203,14 @@ Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `frien
 - `profiles.share_books` (vrai par défaut) : faux = `friend_shelves`, `friend_books` ne renvoient rien, `my_friends.books` vaut 0, `request_loan` répond `not_found`.
 - `profiles.allow_requests` (vrai par défaut) : faux = `request_loan` répond `requests_off` ; `my_friends.asks_ok` le dit à l'avance.
 - `set_friend_settings(p_share_books, p_allow_requests)` (null = inchangé) ; `my_profile()` renvoie aussi les deux réglages.
+
+## Meubles partagés (0.17.0, migration `20261221160000`)
+
+- Un **lieu partagé** est une librairie ordinaire avec `libraries.shared_space = true`, nommée « A & B », dont les membres sont les personnes qui partagent. Le partage de librairie (étape 8) fait donc tout le travail de droits : chaque membre lit et écrit les meubles et livres du lieu.
+- `share_cabinet(p_cabinet_id, p_friend)` : réservé à un membre propriétaire du meuble, ami obligatoire. Trouve ou crée le lieu partagé avec cet ami, déplace le meuble dans une pièce du même nom (`private.move_cabinet`, qui lève `keep_same_library` le temps du déplacement via `librairie.moving`), garde l'origine dans `cabinets.shared_from`, ajoute l'ami comme membre et le prévient (`shared_with_you`). `share_room` fait de même pour tous les meubles d'une pièce.
+- `copies.added_by` dit à qui est un livre. `lend_copy` prévient `added_by` quand quelqu'un d'autre prête son livre (`lent_your_book`).
+- `unshare_cabinet(p_cabinet_id)` : le meuble revient dans `shared_from` (ou dans ma librairie personnelle) ; les exemplaires des autres repartent dans leur librairie personnelle, sans étagère ; le lieu est supprimé quand il n'a plus de meuble.
+- `private.visible_library_ids(user)` = librairies possédées + lieux partagés dont il est membre : base de `friend_shelves`, `friend_books`, `my_friends`, `request_loan` (la demande va au membre ami du demandeur qui accepte les demandes).
+- `my_libraries()` renvoie aussi `shared_space` et `shared_with` (noms des autres membres). Le front affiche les lieux partagés fusionnés dans « Ma maison », jamais comme librairie active.
+- Test `db/tests/11_shared_cabinets.sql` (comptes a, b et D ami de B seulement).
+

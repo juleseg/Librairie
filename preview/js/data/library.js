@@ -4,7 +4,7 @@ import { repo } from './repo.js';
 
 export const DEFAULT_SHELF_WIDTH = 80;   // la largeur n'est plus utilisée (épaisseur abandonnée), mais la base la demande
 
-// spaces : mes lieux partagés (meubles partagés avec des amis, 0.16.0), affichés avec la librairie.
+// spaces : mes lieux partagés (meubles partagés avec des amis, 0.17.0), affichés avec la librairie.
 // Leurs pièces suivent les miennes dans L.rooms, marquées shared = { libId, with }.
 export function createLibrary(lib, spaces = []) {
   const libs = () => [lib, ...L.spaces];

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.17.0 — 21 décembre 2026 (meuble partagé, demande de Biboune)
+
+- **Partager un meuble avec un ami** : réglages du meuble (« … ») › Partage › « Partager ce meuble », puis choisir l'ami. Option « Toute la pièce » pour partager tous les meubles d'une pièce d'un coup. L'ami est prévenu (notification « … partage « … » avec toi ») et voit le meuble tout de suite dans sa maison, dans une pièce du même nom marquée « partagé avec … ». Un petit pictogramme « deux personnes » signale le meuble partagé.
+- Chacun peut y ranger, déplacer et prêter des livres. **Chaque livre reste à celle ou celui qui l'a ajouté** (la fiche affiche « Appartient à … »). Prêter le livre de l'autre est permis ; la propriétaire reçoit une notification.
+- Plus de deux personnes : « Partager avec un autre ami » dans les réglages d'un meuble déjà partagé.
+- Un meuble partagé est visible des amis de chacun des membres (sauf s'il est caché) ; une demande de livre va au membre ami du demandeur.
+- **Arrêter de partager** : le meuble revient chez celui qui l'avait partagé ; les livres des autres repartent chez eux, dans « À ranger ».
+- Migration `20261221160000_shared_cabinets.sql` : « lieu partagé » = une librairie `libraries.shared_space` par groupe d'amis, `cabinets.shared_from`, fonctions `share_cabinet`, `share_room`, `unshare_cabinet`, `my_libraries` (colonnes `shared_space`, `shared_with`), `lend_copy`, `request_loan`, `friend_shelves`, `friend_books`, `my_friends` revues, notifications `shared_with_you` et `lent_your_book` (aussi en Web Push). Test `db/tests/11_shared_cabinets.sql`.
+- Cache de l'appli en `librairie-v17`.
+
 ## 0.16.0 — 21 décembre 2026 (connexion via le dashboard nuagepean, étape 1)
 
 - **« Se connecter avec nuagepean »** : gros bouton en haut de l'écran de connexion (serveur TrueNAS seulement, et seulement si le client est déclaré). La page part vers dashboard.nuagepean.fr et revient connectée, sans fenêtre surgissante, donc aussi dans l'appli installée. Un compte Librairie existant est retrouvé par son e-mail vérifié (même compte, mêmes livres) ; sinon le compte est créé, e-mail déjà vérifié. Refus avec un message clair si l'e-mail n'est pas vérifié sur nuagepean ou si le compte n'a pas accès à la Librairie (`nuage_apps`). La connexion par e-mail et mot de passe reste.

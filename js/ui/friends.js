@@ -87,8 +87,8 @@ export async function friendsView(opts = {}) {
   const notes = F.notes.slice(0, 8);
   if (notes.length) {
     h += `<section class="fbox"><div class="hd">${t('friends.news')}</div><ul class="nl">${notes.map((n) => `<li class="${n.read ? '' : 'new'}">
-      ${n.kind === 'announcement' ? `<b>${t('note.announcement')}</b> ${esc(n.message || '')}` : esc(t(`note.${n.kind}`, { name: n.actor || '?', book: n.book || '' }))}
-      ${n.message && n.kind !== 'announcement' ? `<i>« ${esc(n.message)} »</i>` : ''}<small>${esc(day(n.at))}</small></li>`).join('')}</ul></section>`;
+      ${n.kind === 'announcement' ? `<b>${t('note.announcement')}</b> ${esc(n.message || '')}` : esc(t(`note.${n.kind}`, { name: n.actor || '?', book: n.book || '', who: n.message || '' }))}
+      ${n.message && !['announcement', 'shared_with_you', 'lent_your_book'].includes(n.kind) ? `<i>« ${esc(n.message)} »</i>` : ''}<small>${esc(day(n.at))}</small></li>`).join('')}</ul></section>`;
   }
 
   // Mes prêts : ce que j'ai prêté, ce qu'on m'a prêté, ce que j'ai demandé.

@@ -15,7 +15,7 @@ export function inviteLink({ origin, pathname }, token) {
 }
 
 // Librairie active : celle mémorisée si elle est encore dans la liste, sinon la personnelle, sinon la première.
-// Les lieux partagés (meubles partagés, 0.16.0) ne sont jamais la librairie active : ils s'affichent avec elle.
+// Les lieux partagés (meubles partagés, 0.17.0) ne sont jamais la librairie active : ils s'affichent avec elle.
 export function pickActive(libraries = [], savedId = null) {
   const own = libraries.filter((l) => !l.sharedSpace);
   const list = own.length ? own : libraries;
