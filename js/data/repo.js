@@ -157,7 +157,7 @@ export const repo = {
         rooms: rooms.map((r) => ({
           id: r.id, name: r.name,
           cabinets: cabinets.filter((c) => c.room_id === r.id).map((c) => ({
-            id: c.id, name: c.name, roomId: r.id, shelfWidth: Number(c.shelf_width_cm), hidden: !!c.hidden_from_friends,
+            id: c.id, name: c.name, roomId: r.id, order: c.sort_order, shelfWidth: Number(c.shelf_width_cm), hidden: !!c.hidden_from_friends,
             shelves: shelves.filter((s) => s.cabinet_id === c.id).map((s) => ({
               // number = sort_order (1, 2, 3…) : le nom affiché est calculé par l'interface, jamais lu en base.
               id: s.id, number: s.sort_order, width: Number(s.width_cm),
@@ -222,6 +222,13 @@ export const repo = {
   friendLibrary: (userId) => wrap(async () => {
     const [shelves, books] = await Promise.all([neon.rpc('friend_shelves', { p_friend: userId }), neon.rpc('friend_books', { p_friend: userId })]);
     return { shelves: shelves || [], books: books || [] };
+  }),
+  setCopyHidden: (copyId, hidden) => wrap(async () => {
+    touched(await neon.updateRow('copies', copyId, { hidden_from_friends: !!hidden }));
+  }),
+  // Ordre des meubles (0.14.0) : [{ id, sort }] ; sort_order est modifiable par le propriétaire.
+  setCabinetOrder: (list) => wrap(async () => {
+    for (const { id, sort } of list) touched(await neon.updateRow('cabinets', id, { sort_order: sort }));
   }),
   setCabinetHidden: (cabinetId, hidden) => wrap(async () => {
     touched(await neon.updateRow('cabinets', cabinetId, { hidden_from_friends: !!hidden }));

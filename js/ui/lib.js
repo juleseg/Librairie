@@ -11,6 +11,7 @@ import { installMode, promptInstall } from '../pwa.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { adminView, adminClick, adminSubmit } from './admin.js';
+import { openImport, importClick, importChange } from './import.js';
 import { bookDetails } from '../books/details.js';
 import { SHELF_COUNT } from '../domain/shelves.js';
 import { friendsView, friendView, friendCabinetView, friendsClick, friendsSubmit, friendsInput, friendsChange, friendsTyping, openLend, startBadge, resetFriends, knownBook, PEOPLE, day } from './friends.js';
@@ -233,7 +234,9 @@ function cabinetView() {
       inner = `<div class="flow">${list.map(book3d).join('')}</div>`;
     }
     const cap = prefs.captions && prefs.mode === 'cover' && list.length && S.reorder !== s.id ? '<div class="cap"></div>' : '';
-    h += `<section class="shelf" aria-label="${esc(t('shelf.name', { n: s.number }))}"><span class="num">${s.number}</span>${inner}<div class="plank"></div>${cap}</section>`;
+    // Étagère qui a déjà des livres : petit « + » pour en ranger d'autres (demande de Biboune, 0.14.0).
+    const more = list.length && S.reorder !== s.id ? `<button type="button" class="addbk" data-fill="${s.id}" aria-label="${esc(t('lib.addHere', { n: s.number }))}">+</button>` : '';
+    h += `<section class="shelf" aria-label="${esc(t('shelf.name', { n: s.number }))}"><span class="num">${s.number}</span>${more}${inner}<div class="plank"></div>${cap}</section>`;
   }
   $('#lm').innerHTML = `${h}</div><p class="hint center">${t('lib.reorder.tip')}</p>`;
   document.querySelectorAll('.flow').forEach((f) => {
@@ -346,6 +349,8 @@ export function openBook(copyId, confirmDel = false) {
       <button type="button" class="btn alt" data-lend="${it.copyId}">${t('loan.lend')}</button></div>`}
     <div class="tg"><div>${t('read.label')}${L.isRead(b.id) ? `<small>${esc(t('read.on', { date: day(L.reads.get(b.id)) }))}</small>` : ''}</div>
       <button type="button" class="sw" role="switch" data-read="${it.copyId}" aria-checked="${L.isRead(b.id)}" aria-label="${esc(t('read.label'))}"></button></div>
+    <div class="tg"><div>${t('friends.hideBook')}<small>${t(p?.cabinet.hidden ? 'friends.hideBookCab' : 'friends.hideBookHelp')}</small></div>
+      <button type="button" class="sw" role="switch" data-hidebook="${it.copyId}" aria-checked="${!!it.hidden}" aria-label="${esc(t('friends.hideBook'))}"></button></div>
     <div class="sec">${t('lib.more')}</div>
     ${confirmDel
     ? `<p>${esc(t('lib.remove.confirm', { title: b.title }))}</p><div class="row2"><button type="button" class="btn warn" data-del="${it.copyId}">${t('lib.remove.yes')}</button><button type="button" class="btn alt" data-open="${it.copyId}">${t('lib.no')}</button></div>`
@@ -391,10 +396,12 @@ function openSettings() {
     <div class="tg"><div>${t('lib.set.captions')}<small>${t('lib.set.captionsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="captions" aria-checked="${!!prefs.captions}" aria-label="${esc(t('lib.set.captions'))}"></button></div>
     <div class="tg"><div>${t('lib.set.rooms')}<small>${t('lib.set.roomsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="rooms" aria-checked="${roomsOn()}" aria-label="${esc(t('lib.set.rooms'))}"></button></div>
     ${rooms}
+    ${L.cabinets().length > 1 ? `<button type="button" class="btn alt wide" id="b-order">${t('order.open')}</button>` : ''}
     ${pushSupported() ? `<div class="tg"><div>${t('push.label')}<small id="push-help">${t('push.help')}</small></div><button type="button" class="sw" role="switch" id="b-push" aria-checked="false" aria-label="${esc(t('push.label'))}"></button></div>` : ''}
     <div class="sec">${t('lib.set.library')}</div>
     ${libs.length > 1 ? `<label class="fld">${t('home.activeLibrary')}<select id="libsel">${libs.map((l) => `<option value="${esc(l.id)}"${l.id === L.lib.id ? ' selected' : ''}>${esc(l.name)}${l.isOwner ? '' : ` (${esc(t('home.sharedBy', { name: l.ownerName }))})`}</option>`).join('')}</select></label>` : ''}
-    <div class="col"><button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
+    <div class="col"><button type="button" class="btn alt wide" id="b-import">${t('import.open')}</button>
+    <button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
     ${mode === 'prompt' ? `<button type="button" class="btn alt wide" id="b-install">${t('install.button')}</button>` : mode === 'ios' ? `<p class="hint">${t('install.ios')}</p>` : ''}
     <button type="button" class="btn alt wide" id="b-shareapp">${t('about.share')}</button>
     <a class="btn alt wide" href="about.html">${t('about.open')}</a>
@@ -419,7 +426,10 @@ const roomSelect = (sel) => (roomsOn() && L.rooms.length ? `<label class="fld">$
 function openAddCabinet() {
   openSheet(`<h2>${t('lib.addCabinet')}</h2><form id="f-add" novalidate>
     <label class="fld">${t('structure.field.name')}<input id="f-name" maxlength="100" autocomplete="off" placeholder="${esc(t('lib.cabinet.ph'))}"></label>
-    ${roomSelect(L.rooms[0]?.id)}${stepper(4)}<p class="err" id="f-err" hidden></p>
+    ${roomSelect(L.rooms[0]?.id)}${stepper(4)}
+    <div class="tg"><div>${t('friends.visible')}<small>${t('friends.visibleHelp')}</small></div>
+      <button type="button" class="sw" role="switch" id="f-vis" aria-checked="true" aria-label="${esc(t('friends.visible'))}"></button></div>
+    <p class="err" id="f-err" hidden></p>
     <button type="submit" class="btn wide">${t('structure.create')}</button></form>`);
   setTimeout(() => $('#f-name')?.focus(), 50);
 }
@@ -437,6 +447,41 @@ function openEditCabinet(id, confirmDel = false) {
     ${confirmDel
     ? `<p>${esc(t('structure.confirmDelete', { name: c.name }))}</p><div class="row2"><button type="button" class="btn warn" data-delcab="${c.id}">${t('structure.confirmYes')}</button><button type="button" class="btn alt" data-editcab="${c.id}">${t('lib.no')}</button></div>`
     : `<button type="button" class="btn alt wide" data-askdelcab="${c.id}">${t('lib.cabinet.delete')}</button>`}`);
+}
+
+// ---------- Ordre des meubles (0.14.0) : flèches, ou A → Z d'un coup, pièce par pièce ----------
+function openOrder() {
+  const coll = new Intl.Collator(getLang(), { sensitivity: 'base', numeric: true });
+  const rooms = L.rooms.filter((r) => r.cabinets.length);
+  openSheet(`<h2>${t('order.title')}</h2><p class="hint">${t('order.help')}</p>
+    ${rooms.map((r) => {
+    const sorted = r.cabinets.every((c, i, a) => !i || coll.compare(a[i - 1].name, c.name) <= 0);
+    return `${roomsOn() ? `<div class="sec">${esc(r.name)}</div>` : ''}
+      <div class="ord">${r.cabinets.map((c, i) => `<div class="or"><b>${esc(c.name)}</b>
+        <button type="button" class="sq" data-up="${c.id}" aria-label="${esc(t('order.up', { name: c.name }))}"${i ? '' : ' disabled'}>↑</button>
+        <button type="button" class="sq" data-down="${c.id}" aria-label="${esc(t('order.down', { name: c.name }))}"${i < r.cabinets.length - 1 ? '' : ' disabled'}>↓</button></div>`).join('')}</div>
+      <button type="button" class="btn alt wide" data-az="${r.id}"${sorted ? ' disabled' : ''}>${t('order.az')}</button>`;
+  }).join('')}`);
+}
+async function sortCabinets(roomId) {
+  const room = L.room(roomId);
+  if (!room) return;
+  const coll = new Intl.Collator(getLang(), { sensitivity: 'base', numeric: true });
+  const ids = [...room.cabinets].sort((a, b) => coll.compare(a.name, b.name)).map((c) => c.id);
+  try { await L.orderCabinets(roomId, ids); } catch (err) { toastError(err); await L.reloadTree().catch(() => {}); }
+  openOrder(); render();
+}
+async function moveCabinet(id, dir) {
+  const c = L.cabinet(id);
+  const room = c && L.room(c.roomId);
+  if (!room) return;
+  const ids = room.cabinets.map((x) => x.id);
+  const i = ids.indexOf(id);
+  const j = i + dir;
+  if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  try { await L.orderCabinets(room.id, ids); } catch (err) { toastError(err); await L.reloadTree().catch(() => {}); }
+  openOrder(); render();
 }
 
 function openRoom(id, confirmDel = false) {
@@ -547,6 +592,18 @@ async function onClick(e) {
     try { await L.setHidden(d.hide, on); } catch (err) { tg.setAttribute('aria-checked', String(!on)); return toastError(err); }
     return toast(t(on ? 'friends.hidden' : 'friends.shown'));
   }
+  if (tg.id === 'f-vis') return tg.setAttribute('aria-checked', String(tg.getAttribute('aria-checked') === 'false'));
+  if (d.hidebook) {
+    const on = tg.getAttribute('aria-checked') !== 'true';
+    tg.setAttribute('aria-checked', String(on));
+    try { await L.setBookHidden(d.hidebook, on); } catch (err) { tg.setAttribute('aria-checked', String(!on)); return toastError(err); }
+    return toast(t(on ? 'friends.bookHidden' : 'friends.bookShown'));
+  }
+  if (tg.id === 'b-order') return openOrder();
+  if (d.az) return sortCabinets(d.az);
+  if (d.up || d.down) return moveCabinet(d.up || d.down, d.up ? -1 : 1);
+  if (tg.id === 'b-import') return openImport();
+  if (importClick(tg)) return;
   if (tg.id === 'b-admin') { closeSheet(); return go('admin'); }
   if (d.go) { closeSheet(); return go(d.go); }
   if (tg.id === 'n-set') return openSettings();   // 0.11.1 : Paramètres = 4e onglet (le scan est au milieu)
@@ -636,8 +693,10 @@ async function onSubmit(e) {
       try {
         const roomId = $('#f-room')?.value || await L.defaultRoom(t('lib.room.default'));
         const name = $('#f-name').value;
-        await L.createCabinet(roomId, name, stepN);
-        closeSheet(); render(); toast(t('lib.cabinet.created', { name: name.trim() }));
+        const visible = $('#f-vis')?.getAttribute('aria-checked') !== 'false';
+        const c = await L.createCabinet(roomId, name, stepN);
+        if (!visible && c) await L.setHidden(c.id, true);
+        closeSheet(); render(); toast(t(visible ? 'lib.cabinet.created' : 'lib.cabinet.createdHidden', { name: name.trim() }));
       } catch (err) { formError(err); }
     });
   }
@@ -689,6 +748,7 @@ function onInput(e) {
 async function onChange(e) {
   const el = e.target;
   if (friendsChange(el)) return;
+  if (importChange(el)) return;
   if (el.id === 'libsel') { closeSheet(); stopScan(); L = null; return ctx.setActive(el.value); }
   if (el.id === 'langsel') { await setLang(el.value, { remember: true }); closeSheet(); mount(); }
   if (el.id === 'photo') { /* géré par le scanner */ }

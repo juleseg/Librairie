@@ -45,9 +45,12 @@ export const neon = {
     client.from('copies').select('id').eq('library_id', libraryId).eq('book_id', bookId)),
   insertCopy: (copy) => run(() => client.from('copies').insert(copy).select('id').single()),
   // Mes livres (étape 7) : tous les exemplaires de la librairie, puis leurs fiches.
+  // hidden_from_friends (0.14.0) : relu sans la colonne si la base n'est pas encore à jour.
   selectCopies: (libraryId) => run(() =>
-    client.from('copies').select('id, book_id, shelf_id, position, created_at').eq('library_id', libraryId)
-      .order('created_at', { ascending: true }).range(0, 9999)),
+    client.from('copies').select('id, book_id, shelf_id, position, created_at, hidden_from_friends').eq('library_id', libraryId)
+      .order('created_at', { ascending: true }).range(0, 9999))
+    .catch(() => run(() => client.from('copies').select('id, book_id, shelf_id, position, created_at').eq('library_id', libraryId)
+      .order('created_at', { ascending: true }).range(0, 9999))),
   selectBooks: (bookIds) => run(() =>
     client.from('books').select('id, isbn, title, authors, cover_url, pages, source').in('id', bookIds).range(0, 9999)),
   // Partage (étape 8) : invitations en attente d'une librairie (propriétaire seulement, par la RLS).

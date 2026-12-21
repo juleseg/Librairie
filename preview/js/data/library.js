@@ -23,7 +23,7 @@ export function createLibrary(lib) {
       L.rooms = tree.rooms;
       L.items = copies.filter((c) => byId.has(c.book_id)).map((c) => ({
         copyId: c.id, shelfId: c.shelf_id ?? null, position: c.position ?? null, createdAt: c.created_at, book: byId.get(c.book_id),
-        loan: loanOf.get(c.id) || null,
+        loan: loanOf.get(c.id) || null, hidden: !!c.hidden_from_friends,
       }));
       L.reads = new Map(reads.map((r) => [r.book_id, r.read_on]));
     },
@@ -110,6 +110,23 @@ export function createLibrary(lib) {
       await repo.setRead(bookId, read);
       if (read) L.reads.set(bookId, new Date().toISOString().slice(0, 10)); else L.reads.delete(bookId);
     },
+    // Livre caché à mes amis (0.14.0), même dans un meuble visible.
+    async setBookHidden(copyId, hidden) {
+      await repo.setCopyHidden(copyId, hidden);
+      const it = L.item(copyId);
+      if (it) it.hidden = !!hidden;
+    },
+    // Ordre des meubles d'une pièce (liste des id dans l'ordre voulu) : on n'écrit que ce qui change.
+    async orderCabinets(roomId, ids) {
+      const room = L.room(roomId);
+      if (!room) return;
+      const byId = new Map(room.cabinets.map((c) => [c.id, c]));
+      const changes = [];
+      ids.forEach((id, i) => { const c = byId.get(id); if (c && c.order !== i + 1) changes.push({ id, sort: i + 1 }); });
+      room.cabinets = ids.map((id) => byId.get(id)).filter(Boolean);
+      room.cabinets.forEach((c, i) => { c.order = i + 1; });
+      if (changes.length) await repo.setCabinetOrder(changes);
+    },
     async setHidden(cabinetId, hidden) {
       await repo.setCabinetHidden(cabinetId, hidden);
       const c = L.cabinet(cabinetId);
@@ -122,9 +139,12 @@ export function createLibrary(lib) {
       await L.reloadTree();
       return id;
     },
+    // Renvoie le meuble créé (pour le cacher tout de suite si demandé à la création).
     async createCabinet(roomId, name, shelfCount) {
-      await repo.createCabinet(roomId, { name, shelfCount, width: DEFAULT_SHELF_WIDTH });
+      const id = await repo.createCabinet(roomId, { name, shelfCount, width: DEFAULT_SHELF_WIDTH });
       await L.reloadTree();
+      const room = L.room(roomId);
+      return (typeof id === 'string' && L.cabinet(id)) || room?.cabinets.filter((c) => c.name === name.trim()).pop() || null;
     },
   };
   return L;

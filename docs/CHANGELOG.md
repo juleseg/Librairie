@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.14.0 — 21 décembre 2026 (retours de Biboune)
+
+- **« Visible à mes amis » dès la création d'un meuble** : interrupteur dans « Ajouter un meuble » (activé par défaut). Éteint, le meuble est créé déjà caché.
+- **« + » sur une étagère qui a déjà des livres** : petit bouton rond en haut à droite de l'étagère, qui ouvre le scan pour y ranger d'autres livres (avant, seule une étagère vide le proposait).
+- **Ordre des meubles** : Réglages › « Ordre des meubles ». Flèches ↑ ↓ pour déplacer un meuble, et « Trier de A à Z » par pièce. L'ordre est enregistré dans la base (`cabinets.sort_order`), donc le même sur tous les téléphones et chez les amis.
+- **Cacher un livre à ses amis** : interrupteur « Caché à mes amis » sur la fiche d'un livre, même dans un meuble visible (plus besoin de créer chaque meuble en double). Le réglage par meuble reste. Migration `20261221100000_hide_books.sql` (`copies.hidden_from_friends`, `friend_books`, `my_friends`, `request_loan` revus), test `db/tests/09_hide_books.sql`.
+- **Importer des livres** : Réglages › « Importer des livres ». Fichier d'export **Goodreads** (Export Library), **The StoryGraph** (Export StoryGraph Library) ou n'importe quel **CSV** avec des colonnes Titre / Auteur / ISBN (Booknode n'a pas d'export officiel). Option « Seulement les livres que je possède » quand le fichier le dit (Goodreads : Owned Copies ou étagère « owned » ; StoryGraph : Owned?). Chaque ISBN est cherché comme au scan ; sinon la fiche est faite avec le titre et l'auteur du fichier. Les livres arrivent dans « À ranger », les doublons sont ignorés, 2000 livres au plus par import. Modules `js/books/importfile.js` (lecture du fichier, testée) et `js/ui/import.js`.
+
 ## 0.13.0 — 20 décembre 2026 (notifications sur le téléphone)
 
 - **Notifications sur le téléphone** (serveur TrueNAS seulement, pas sur GitHub Pages) : demandes d'ami, de prêt, de retour, prêts et annonces arrivent comme une vraie notification Android. Toucher la notification ouvre l'onglet Amis.
