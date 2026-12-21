@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.19.0 — 21 décembre 2026 (admin dans le dashboard, journal, D-librairie-4 à 7)
+
+- **Écran Administration retiré de l'appli** (D-librairie-4) : tout se fait dans le dashboard nuagepean (livres introuvables, comptes, annonces, admins). Les fonctions SQL d'admin, `private.admins`, `am_i_admin` et `/auth/admin-token` restent (le dashboard les appelle). Fichier `js/ui/admin.js` supprimé.
+- **« Écrire à l'admin »** dans les Réglages, à côté de « Tickets » (D-librairie-7) : ouvre la messagerie du dashboard.
+- **Journal du dashboard** (D-librairie-6) : le service `auth` envoie au journal du dashboard (`POST /api/v1/journal`) les inscriptions, suppressions de compte, connexions nuagepean refusées, erreurs, échecs d'e-mail et de push, migrations appliquées. Envoi groupé et non bloquant, jamais de mot de passe, code ni jeton. Activé si le fichier `secrets/dashboard_api_key` existe (`docs/TRUENAS.md` § Journal du dashboard).
+- **Source « web »** (D-librairie-5) : fiche trouvée sur un site sans API (Livres Hebdo, Libraires Ensemble…) et vérifiée par l'admin ; acceptée par `admin_book_found`. Migration `20261221220000_web_source.sql`, test `db/tests/14_web_source.sql`.
+- Cache de l'appli en `librairie-v20`.
+
 ## 0.18.1 — 21 décembre 2026 (clé Google Books)
 
 - **Google Books avec une clé** : le quota anonyme de Google est épuisé (« quota dépassé » au scan et dans les fiches). La clé vit sur le NAS (`secrets/google_books_key`, jamais dans Git) ; le front la lit une fois par `GET /auth/client-config` (module `js/books/gkey.js`), pour le scan et pour le résumé des fiches. Sans fichier, rien ne change. Procédure : `docs/TRUENAS.md` § Clé Google Books.

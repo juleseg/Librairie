@@ -5,6 +5,7 @@
 import { betterAuth } from 'better-auth';
 import { emailOTP, jwt, genericOAuth } from 'better-auth/plugins';
 import { sendCode } from './mail.mjs';
+import { journal } from './journal.mjs';
 
 export const NUAGE_PROVIDER = 'nuagepean';
 export const NUAGE_DISCOVERY = 'https://dashboard.nuagepean.fr/api/auth/.well-known/openid-configuration';
@@ -72,7 +73,27 @@ export function createAuth({ pool, publicUrl, extraOrigins = [], secret, oidc = 
       // Appelé à chaque connexion, création ou liaison via un fournisseur externe (pas pour le mot de passe).
       validateUserInfo: ({ source }) => {
         if (source?.method !== 'oauth' || source.oauth?.providerId !== NUAGE_PROVIDER) return;
-        return checkNuageProfile(source.oauth.profile) ?? undefined;
+        const refused = checkNuageProfile(source.oauth.profile);
+        if (refused) {
+          journal('warn', 'sso_refus', `Connexion via nuagepean refusée (${refused.error})`,
+            { user_email: source.oauth.profile?.email, details: { motif: refused.error } });
+        }
+        return refused ?? undefined;
+      },
+    },
+    // Journal du dashboard (D-librairie-6) : inscriptions et suppressions de comptes.
+    databaseHooks: {
+      user: {
+        create: { after: async (u) => { journal('info', 'inscription', `Nouveau compte : ${u.name || u.email}`, { user_email: u.email }); } },
+        delete: { after: async (u) => { journal('info', 'suppression_compte', `Compte supprimé : ${u.name || u.email}`, { user_email: u.email }); } },
+      },
+    },
+    // Erreurs du service de comptes : dans les logs comme avant, et au journal du dashboard.
+    logger: {
+      level: 'warn',
+      log: (level, message, ...args) => {
+        (level === 'error' ? console.error : console.warn)(`[better-auth] ${message}`, ...args);
+        if (level === 'error') journal('error', 'erreur', `Service de comptes : ${String(message).slice(0, 300)}`);
       },
     },
     plugins: [

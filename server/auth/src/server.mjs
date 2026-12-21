@@ -10,6 +10,7 @@ import { createAuth } from './auth.mjs';
 import { migrate } from './db.mjs';
 import { importFromNeon } from './import-neon.mjs';
 import { startPush } from './push.mjs';
+import { configureJournal, journal, flush as flushJournal } from './journal.mjs';
 
 const env = { ...process.env };
 // Fichier facultatif du dossier secrets : son contenu, ou '' s'il est absent ou vide.
@@ -48,8 +49,23 @@ async function waitForDb() {
   }
 }
 
+// Journal du dashboard (D-librairie-6) : clé d'API de la Librairie, fichier facultatif.
+const journalOn = configureJournal({ apiKey: readOptional('dashboard_api_key') });
+console.log(`[auth] journal du dashboard : ${journalOn ? 'activé' : 'désactivé (fichier dashboard_api_key absent)'}`);
+process.on('unhandledRejection', (e) => {
+  console.error('[auth] erreur non gérée', e);
+  journal('error', 'erreur', `Service de comptes : ${e?.message || e}`);
+});
+
 await waitForDb();
-await migrate(adminPool, MIGRATIONS_DIR, { authenticatorPassword: env.AUTHENTICATOR_PASSWORD });
+await migrate(adminPool, MIGRATIONS_DIR, {
+  authenticatorPassword: env.AUTHENTICATOR_PASSWORD,
+  log: (line) => {
+    console.log(line);
+    const f = /^\[migrations\] (.+)$/.exec(line)?.[1];
+    if (f) journal('info', 'migration', `Migration appliquée au démarrage : ${f}`, { details: { fichier: f } });
+  },
+});
 if (env.IMPORT_FROM_NEON_URL) await importFromNeon(adminPool, env.IMPORT_FROM_NEON_URL);
 
 // Connexion unique via le dashboard nuagepean : seulement si les deux fichiers du client sont posés.
@@ -127,9 +143,14 @@ http.createServer((req, res) => {
   // Réglages publics du front (0.18.1) : clé de navigateur Google Books, restreinte chez Google à ce site.
   if (req.url === '/auth/client-config') { json(res, 200, { google_books_key: GOOGLE_BOOKS_KEY || null }); return; }
   if (req.url === '/auth/admin-token' || req.url.startsWith('/auth/admin-token?')) {
-    adminToken(req, res).catch((e) => { console.error(`[admin-token] erreur : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
+    adminToken(req, res).catch((e) => { console.error(`[admin-token] erreur : ${e.message}`); journal('error', 'erreur', `Jeton admin : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
     return;
   }
   if (req.url.startsWith('/auth/')) { handler(req, res); return; }
   res.writeHead(404).end();
 }).listen(PORT, () => console.log(`[auth] prêt sur le port ${PORT} pour ${PUBLIC_URL}`));
+
+// Arrêt (Redémarrer sur TrueNAS) : envoyer les derniers événements du journal avant de quitter.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => { flushJournal().finally(() => process.exit(0)); });
+}

@@ -64,6 +64,18 @@ sudo chmod 600 google_books_key
 
 Puis redémarrer l'app : le journal de `auth` affiche `clé Google Books : présente`. Pour couper : effacer le fichier et redémarrer.
 
+## Journal du dashboard (0.19.0)
+
+Le service `auth` envoie ses événements (inscriptions, erreurs, échecs d'e-mail ou de push, migrations…) au journal du dashboard nuagepean, avec la clé d'API de la Librairie (dashboard : *Administration › Applis › Librairie › Clé d'API*). Pose-la sans qu'elle s'affiche (shell du TrueNAS, en root) :
+
+```sh
+cd /mnt/MainPool/apps/librairie/secrets
+stty -echo; printf 'clé d API du dashboard (ne s affiche pas) : '; read -r K; stty echo; echo
+printf '%s' "$K" > dashboard_api_key; unset K; chmod 600 dashboard_api_key
+```
+
+Puis redémarrer l'app : le journal de `auth` affiche `journal du dashboard : activé`. Les événements se lisent dans le dashboard, *Administration › Journal*, filtre Applis + Librairie. Pour couper : effacer le fichier et redémarrer.
+
 ## Installation
 
 1. Cloudflare : Zero Trust > Networks > Tunnels > « truenas » > *Public Hostname* > ajouter `librairie.nuagepean.fr` → `HTTP` `192.168.1.159:8480`.
