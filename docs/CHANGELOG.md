@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.13.0 — 20 décembre 2026 (notifications sur le téléphone)
+
+- **Notifications sur le téléphone** (serveur TrueNAS seulement, pas sur GitHub Pages) : demandes d'ami, de prêt, de retour, prêts et annonces arrivent comme une vraie notification Android. Toucher la notification ouvre l'onglet Amis.
+- Activation : petite carte « Être prévenu sur ce téléphone ? » en haut de l'onglet Amis (Activer / Plus tard), et interrupteur « Notifications sur ce téléphone » dans les Réglages. Sur iPhone, seulement depuis l'appli installée (iOS 16.4 et plus).
+- Se déconnecter coupe les notifications de ce compte sur ce téléphone.
+- Serveur : le service de comptes crée ses clés VAPID au premier démarrage (`private.vapid`), écoute `librairie_push` et envoie avec `web-push` ; un abonnement expiré est effacé. `PUSH=off` dans l'environnement du service le coupe.
+- Migration `20261220180000_push.sql` (table `push_subscriptions`, `push_public_key`, `save_push_subscription`, `delete_push_subscription`, déclencheur sur `notifications`), test `db/tests/08_push.sql`, modules `js/push.js` et `server/auth/src/push.mjs`.
+
+## 0.12.0 — 20 décembre 2026 (ajout d'ami par pseudo ou code)
+
+- Chaque profil a un **code ami** aléatoire (8 caractères, affiché « K7M2-9QXA ») et peut choisir un **pseudo** (3 à 20 caractères). Carte « Mon profil » dans l'onglet Amis, avec « Partager mon code ».
+- **Ajouter un ami** : un seul champ qui accepte un e-mail, un pseudo (« @marie » ou « marie ») ou un code (avec ou sans tiret). Une même personne demandée de plusieurs façons ne reçoit qu'une demande.
+- L'e-mail d'un ami n'est plus montré, sauf pour une demande qu'on a faite soi-même par e-mail ; le pseudo est affiché à la place.
+- Migration `20261220160000_friend_codes.sql` (table `profiles`, `my_profile`, `set_username`, `add_friend` et `my_friends` revus), test `db/tests/07_friend_codes.sql`.
+
 ## 0.11.1 — 20 décembre 2026
 
 - Barre du bas : **4 onglets et le scan au milieu** (Ma maison, Rechercher, [Scanner], Amis, Réglages). Les Paramètres passent de la roue dentée de Ma maison au 4e onglet « Réglages ».

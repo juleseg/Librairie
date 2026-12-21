@@ -3,12 +3,13 @@
 import { repo } from '../data/repo.js';
 import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
+import { pushSupported, pushState, pushDismissed, dismissPush, enablePush } from '../push.js';
 import { cover, colorFor, hash } from './cover.js';
 import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, ICON } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 // Ce que montre l'onglet : rechargé à chaque ouverture, gardé pour les vues suivantes.
-const F = { loaded: false, error: null, friends: [], requests: [], borrowed: [], notes: [] };
+const F = { loaded: false, error: null, friends: [], requests: [], borrowed: [], notes: [], profile: null };
 // Bibliothèque de l'ami ouvert : { userId, name, cabinets: [{ id, name, room, library, shelves: [{ id, number }] }], books: [] }
 let FL = null;
 
@@ -39,8 +40,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 async function loadAll() {
   try {
-    const [friends, requests, borrowed, notes] = await Promise.all([repo.myFriends(), repo.myLoanRequests(), repo.myBorrowed(), repo.notifications()]);
-    Object.assign(F, { loaded: true, error: null, friends, requests, borrowed, notes });
+    const [friends, requests, borrowed, notes, profile] = await Promise.all([repo.myFriends(), repo.myLoanRequests(), repo.myBorrowed(), repo.notifications(),
+      repo.myProfile().catch(() => null)]);
+    Object.assign(F, { loaded: true, error: null, friends, requests, borrowed, notes, profile });
   } catch (e) {
     Object.assign(F, { loaded: true, error: e.code || 'unknown' });
   }
@@ -72,7 +74,7 @@ export async function friendsView(opts = {}) {
   // Demandes à traiter : en haut, bien visibles.
   const todo = [
     ...incoming.map((f) => `<div class="fq"><div class="av" style="background:${colorFor(f.name)}">${esc(initial(f.name))}</div>
-      <div class="tx"><b>${esc(f.name)}</b><i>${t('friends.wantsYou')}</i></div>
+      <div class="tx"><b>${esc(f.name)}${f.username ? ` <small>@${esc(f.username)}</small>` : ''}</b><i>${t('friends.wantsYou')}</i></div>
       <div class="ac"><button type="button" class="btn sm" data-fyes="${f.id}">${t('friends.accept')}</button><button type="button" class="btn alt sm" data-fno="${f.id}">${t('friends.decline')}</button></div></div>`),
     ...askIn.map((q) => `<div class="fq"><div class="c">${cover(q.book, 'sm')}</div>
       <div class="tx"><b>${esc(t('friends.asksBook', { name: q.otherName }))}</b><i>${esc(q.book.title)}</i>${q.message ? `<i>« ${esc(q.message)} »</i>` : ''}${q.lent ? `<i class="warnx">${t('friends.currentlyLent')}</i>` : ''}</div>
@@ -107,19 +109,60 @@ export async function friendsView(opts = {}) {
     h += `<p class="hint">${t('friends.none')}</p><button type="button" class="btn wide" id="f-addfriend2">${t('friends.add')}</button>`;
   }
   h += friends.map((f) => `<button type="button" class="li" data-friend="${f.userId}"><div class="av" style="background:${colorFor(f.name)}">${esc(initial(f.name))}</div>
-    <div><b>${esc(f.name)}</b><i>${esc(t(f.books === 1 ? 'lib.count.one' : 'lib.count.other', { n: f.books ?? 0 }))}</i></div></button>`).join('');
-  h += outgoing.map((f) => `<div class="li"><div class="av ghost">?</div><div><b>${esc(f.email)}</b><i>${t('friends.waiting')}</i></div>
+    <div><b>${esc(f.name)}</b><i>${f.username ? `@${esc(f.username)} · ` : ''}${esc(t(f.books === 1 ? 'lib.count.one' : 'lib.count.other', { n: f.books ?? 0 }))}</i></div></button>`).join('');
+  h += outgoing.map((f) => `<div class="li"><div class="av ghost">?</div><div><b>${esc(f.email || (f.username ? `@${f.username}` : f.name))}</b><i>${t('friends.waiting')}</i></div>
     <button type="button" class="btn alt sm" data-fdel="${f.id}">${t('friends.cancel')}</button></div>`).join('');
   h += '</section>';
+  h += profileCard();
   if (friends.length) h += `<p class="hint center">${t('friends.hideTip')}</p>`;
   lm.innerHTML = h;
+  pushInvite();
 }
+
+// Petite carte « Être prévenu sur ce téléphone » en haut de l'onglet, tant qu'on n'a ni accepté ni fermé.
+function pushInvite() {
+  if (!pushSupported() || pushDismissed()) return;
+  pushState().then((st) => {
+    if (st !== 'off' || S.view !== 'friends' || $('#f-push')) return;
+    $('#lm').insertAdjacentHTML('afterbegin', `<section class="fbox push" id="f-push"><div class="tx"><b>${t('push.cardTitle')}</b><i>${t('push.cardText')}</i></div>
+      <div class="ac"><button type="button" class="btn sm" id="f-pushon">${t('push.enable')}</button><button type="button" class="btn alt sm" id="f-pushno">${t('push.later')}</button></div></section>`);
+  });
+}
+// Mon profil : pseudo et code ami, à donner pour qu'on m'ajoute.
+const fmtCode = (c) => (c && c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c || '');
+function profileCard() {
+  const p = F.profile;
+  if (!p) return '';
+  return `<section class="fbox me"><div class="hd">${t('friends.me')}</div>
+    <div class="code"><span>${t('friends.myCode')}</span><b>${esc(fmtCode(p.code))}</b></div>
+    <div class="code"><span>${t('friends.myName')}</span>${p.username ? `<b>@${esc(p.username)}</b>` : `<i>${t('friends.noName')}</i>`}</div>
+    <p class="hint">${t('friends.codeHelp')}</p>
+    <div class="row2"><button type="button" class="btn sm" id="f-sharecode">${t('friends.shareCode')}</button>
+    <button type="button" class="btn alt sm" id="f-setname">${t(p.username ? 'friends.editName' : 'friends.chooseName')}</button></div></section>`;
+}
+function openUsername() {
+  openSheet(`<h2>${t('friends.myName')}</h2><form id="f-username" novalidate>
+    <p class="hint">${t('friends.nameHelp')}</p>
+    <label class="fld">${t('friends.myName')}<input id="fu-name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="21" value="${esc(F.profile?.username || '')}" placeholder="marie.l"></label>
+    <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('structure.save')}</button></form>`);
+  setTimeout(() => $('#fu-name')?.focus(), 50);
+}
+async function shareCode() {
+  const p = F.profile;
+  if (!p) return;
+  const who = p.username ? `@${p.username}` : fmtCode(p.code);
+  const text = t('friends.shareText', { code: fmtCode(p.code), who });
+  const url = new URL('about.html', location.href).href;
+  if (navigator.share) { try { await navigator.share({ title: 'Librairie', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast(t('about.copied')); } catch { toast(fmtCode(p.code)); }
+}
+
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
 
 function openAddFriend() {
   openSheet(`<h2>${t('friends.add')}</h2><form id="f-friend" novalidate>
     <p class="hint">${t('friends.addHelp')}</p>
-    <label class="fld">${t('field.email')}<input id="ff-email" type="email" inputmode="email" autocomplete="off" maxlength="254"></label>
+    <label class="fld">${t('friends.addField')}<input id="ff-email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="${esc(t('friends.addPh'))}"></label>
     <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('friends.send')}</button></form>`);
   setTimeout(() => $('#ff-email')?.focus(), 50);
 }
@@ -227,7 +270,7 @@ function openFriendBook(copyId) {
 function openFriendOptions() {
   const f = F.friends.find((x) => x.userId === FL?.userId);
   if (!f) return;
-  openSheet(`<h2>${esc(f.name)}</h2><p class="hint">${esc(f.email || '')}</p>
+  openSheet(`<h2>${esc(f.name)}</h2><p class="hint">${esc(f.username ? `@${f.username}` : (f.email || ''))}</p>
     <div class="col"><button type="button" class="btn alt wide" data-fdelask="${f.id}">${t('friends.remove')}</button></div>`);
 }
 
@@ -250,6 +293,18 @@ export async function openLend(copyId) {
 export function friendsClick(tg) {
   const d = tg.dataset;
   if (tg.id === 'f-addfriend' || tg.id === 'f-addfriend2') { openAddFriend(); return true; }
+  if (tg.id === 'f-sharecode') { shareCode(); return true; }
+  if (tg.id === 'f-setname') { openUsername(); return true; }
+  if (tg.id === 'f-pushno') { dismissPush(); $('#f-push')?.remove(); return true; }
+  if (tg.id === 'f-pushon') {
+    tg.disabled = true;
+    enablePush().then((st) => {
+      if (st === 'off') { tg.disabled = false; return; }   // fenêtre d'autorisation fermée sans choisir
+      $('#f-push')?.remove();
+      toast(t(st === 'on' ? 'push.on' : 'push.denied'));
+    }, (err) => { tg.disabled = false; toastError(err); });
+    return true;
+  }
   if (tg.id === 'f-retry') { F.loaded = false; friendsView(); return true; }
   if (tg.id === 'f-back') {
     if (history.state?.lib === S.view) history.back();   // le bouton Retour du téléphone fait pareil (lib.js)
@@ -329,6 +384,15 @@ export function friendsSubmit(form) {
       toast(t(r === 'accepted' ? 'friends.nowFriends' : r === 'already' ? 'friends.already' : 'friends.sent'));
       F.loaded = false;
       if (S.view === 'friends') friendsView({ reload: true });
+    }, (e) => { btn.disabled = false; err(e); });
+    return true;
+  }
+  if (form.id === 'f-username') {
+    btn.disabled = true;
+    repo.setUsername($('#fu-name').value).then((name) => {
+      if (F.profile) F.profile.username = name || '';
+      closeSheet(); toast(t(name ? 'friends.nameSaved' : 'friends.nameRemoved'));
+      if (S.view === 'friends') friendsView();
     }, (e) => { btn.disabled = false; err(e); });
     return true;
   }

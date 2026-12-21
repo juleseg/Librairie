@@ -332,3 +332,16 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .ln .scanbtn{flex:0 0 66px;margin-left:6px;margin-right:6px}
 .ln button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:360px){.ln button{font-size:11px}.ln .scanbtn{margin-left:2px;margin-right:2px}}
+/* 0.12.0 : mon profil (pseudo, code ami) */
+.fbox.me .code{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0}
+.fbox.me .code span{color:var(--l-mute);font-size:14px}
+.fbox.me .code b{font:800 20px/1.2 ui-monospace,monospace;letter-spacing:.06em}
+.fbox.me .code i{color:var(--l-mute);font-size:14px}
+.fbox.me .hint{margin:6px 0 10px}
+.fq .tx small{font-weight:600;color:var(--l-mute)}
+
+/* 0.13.0 : carte « Être prévenu sur ce téléphone » */
+.fbox.push { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fbox.push .tx { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; }
+.fbox.push .tx i { font-style: normal; color: var(--muted); font-size: .9em; }
+.fbox.push .ac { display: flex; gap: 6px; }

@@ -8,6 +8,7 @@ import { cover, spineStyle, colorFor, hash, setCoverLookup } from './cover.js';
 import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { installMode, promptInstall } from '../pwa.js';
+import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { adminView, adminClick, adminSubmit } from './admin.js';
 import { bookDetails } from '../books/details.js';
@@ -82,7 +83,11 @@ export async function renderLib(c, lib, opts = {}) {
       return;
     }
     setCoverLookup((id) => L?.items.find((i) => i.book.id === id)?.book || knownBook(id));
-    S.view = opts.view || 'house'; S.target = null; S.reorder = null;
+    // Ouverte depuis une notification du téléphone : directement dans Amis.
+    const fromPush = new URLSearchParams(location.search).get('tab') === 'friends';
+    if (fromPush) history.replaceState(history.state, '', location.pathname);
+    S.view = opts.view || (fromPush ? 'friends' : 'house'); S.target = null; S.reorder = null;
+    refreshPush().catch(() => {});
   }
   mount();
 }
@@ -138,6 +143,8 @@ export function go(view, extra = {}) {
   render();
 }
 // Bouton Retour du téléphone : ferme le panneau ouvert, sinon revient de la vue « meuble » à la maison.
+onPushOpen(() => { if ($('#lib')) { closeSheet(); go('friends'); } });
+
 window.addEventListener('popstate', () => {
   if (!$('#lib')) return;
   if ($('#sheet').classList.contains('open')) {
@@ -384,6 +391,7 @@ function openSettings() {
     <div class="tg"><div>${t('lib.set.captions')}<small>${t('lib.set.captionsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="captions" aria-checked="${!!prefs.captions}" aria-label="${esc(t('lib.set.captions'))}"></button></div>
     <div class="tg"><div>${t('lib.set.rooms')}<small>${t('lib.set.roomsHelp')}</small></div><button type="button" class="sw" role="switch" data-sw="rooms" aria-checked="${roomsOn()}" aria-label="${esc(t('lib.set.rooms'))}"></button></div>
     ${rooms}
+    ${pushSupported() ? `<div class="tg"><div>${t('push.label')}<small id="push-help">${t('push.help')}</small></div><button type="button" class="sw" role="switch" id="b-push" aria-checked="false" aria-label="${esc(t('push.label'))}"></button></div>` : ''}
     <div class="sec">${t('lib.set.library')}</div>
     ${libs.length > 1 ? `<label class="fld">${t('home.activeLibrary')}<select id="libsel">${libs.map((l) => `<option value="${esc(l.id)}"${l.id === L.lib.id ? ' selected' : ''}>${esc(l.name)}${l.isOwner ? '' : ` (${esc(t('home.sharedBy', { name: l.ownerName }))})`}</option>`).join('')}</select></label>` : ''}
     <div class="col"><button type="button" class="btn alt wide" id="b-share">${t(L.lib.isOwner ? 'home.share' : 'home.members')}</button>
@@ -393,6 +401,7 @@ function openSettings() {
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
     ${S.admin ? `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>` : ''}
     <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);
+  if (pushSupported()) pushState().then(showPushState);
   // Administrateur ? (une seule vérification par session ; le bouton apparaît ensuite)
   if (S.admin === null) {
     S.admin = false;
@@ -483,8 +492,30 @@ async function busy(btn, fn) {
   try { return await fn(); } finally { if (btn?.isConnected) btn.disabled = false; }
 }
 
+// Interrupteur « Notifications sur ce téléphone » des réglages.
+function showPushState(st) {
+  const b = $('#b-push');
+  if (!b) return;
+  b.setAttribute('aria-checked', String(st === 'on'));
+  b.disabled = st === 'denied';
+  $('#push-help').textContent = t(st === 'denied' ? 'push.denied' : 'push.help');
+}
+
+export async function togglePush(btn) {
+  const on = btn.getAttribute('aria-checked') !== 'true';
+  btn.disabled = true;
+  try {
+    const st = on ? await enablePush() : await disablePush();
+    showPushState(st);
+    if (on && st === 'on') toast(t('push.on'));
+    if (on && st === 'denied') toast(t('push.denied'));
+    return st;
+  } catch (err) { toastError(err); showPushState(await pushState()); return null; }
+}
+
 async function logout() {
   stopScan();
+  await forgetPush();
   try { await repo.signOut(); } catch { /* on revient à la connexion quoi qu'il arrive */ }
   L = null;
   resetFriends();
@@ -533,6 +564,7 @@ async function onClick(e) {
     try { await navigator.clipboard.writeText(`${t('about.shareText')} ${url}`); toast(t('about.copied')); } catch { toast(url); }
     return;
   }
+  if (tg.id === 'b-push') return togglePush(tg);
   if (tg.id === 'b-install') { if (await promptInstall()) toast(t('install.done')); return; }
   if (tg.id === 'b-logout') { closeSheet(); return logout(); }
   if (tg.id === 'b-done') return finishReorder();

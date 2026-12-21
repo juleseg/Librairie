@@ -8,6 +8,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { createAuth } from './auth.mjs';
 import { migrate } from './db.mjs';
 import { importFromNeon } from './import-neon.mjs';
+import { startPush } from './push.mjs';
 
 const env = { ...process.env };
 // Secrets créés sur le serveur par le service « secrets » (compose.yaml), jamais écrits dans le YAML.
@@ -56,6 +57,12 @@ const keys = await auth.api.getJwks();
 await mkdir(path.dirname(JWKS_FILE), { recursive: true });
 await writeFile(JWKS_FILE, JSON.stringify(keys));
 console.log(`[auth] JWKS écrit dans ${JWKS_FILE} (${keys.keys.length} clé(s))`);
+
+// Notifications sur le téléphone : une panne ici ne doit jamais empêcher la connexion.
+if (env.PUSH !== 'off') {
+  startPush({ databaseUrl: DATABASE_URL, pool: adminPool, publicUrl: PUBLIC_URL })
+    .catch((e) => console.warn(`[push] désactivé : ${e.message}`));
+}
 
 const handler = toNodeHandler(auth);
 http.createServer((req, res) => {
