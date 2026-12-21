@@ -2,7 +2,7 @@
 // Stratégie « réseau d'abord » : une mise à jour poussée sur GitHub est vue tout de suite ;
 // le cache ne sert qu'en secours, hors ligne. Les appels aux comptes, aux données (Neon ou /auth et
 // /rest du serveur) et aux catalogues ne passent jamais par le cache.
-const CACHE = 'librairie-v13';
+const CACHE = 'librairie-v14';
 // Réseau trop lent (« lie-fi ») : au-delà de ce délai, on sert la copie en cache si elle existe (D-035).
 const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [
@@ -10,9 +10,9 @@ const SHELL = [
   'js/main.js', 'js/i18n.js', 'js/config.js', 'js/pwa.js', 'js/push.js',
   'js/data/repo.js', 'js/data/neon-repo.js', 'js/data/library.js',
   'js/domain/books.js', 'js/domain/sharing.js', 'js/domain/shelves.js',
-  'js/books/isbn.js', 'js/books/lookup.js', 'js/books/http.js', 'js/books/openlibrary.js', 'js/books/googlebooks.js', 'js/books/bnf.js', 'js/books/sources.js', 'js/books/details.js',
+  'js/books/isbn.js', 'js/books/lookup.js', 'js/books/http.js', 'js/books/openlibrary.js', 'js/books/googlebooks.js', 'js/books/bnf.js', 'js/books/sources.js', 'js/books/details.js', 'js/books/importfile.js',
   'js/scan/scanner.js',
-  'js/ui/auth.js', 'js/ui/cover.js', 'js/ui/dom.js', 'js/ui/lib.js', 'js/ui/invite.js', 'js/ui/share.js', 'js/ui/scan.js', 'js/ui/admin.js', 'js/ui/friends.js', 'about.html',
+  'js/ui/auth.js', 'js/ui/cover.js', 'js/ui/dom.js', 'js/ui/lib.js', 'js/ui/invite.js', 'js/ui/share.js', 'js/ui/scan.js', 'js/ui/admin.js', 'js/ui/friends.js', 'js/ui/import.js', 'about.html',
   'locales/fr.json', 'locales/en.json',
   'vendor/neon.js', 'vendor/barcode-detector.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-32.png',

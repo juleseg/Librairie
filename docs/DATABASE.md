@@ -139,6 +139,8 @@ Le schéma n'utilise ni fonctions Neon, ni Realtime, ni stockage. Il dépend de 
 
 `db/tests/03_shelves_numbering.sql` : création d'une armoire de 4 étagères (numéros 1 à 4, noms, largeur commune), valeurs par défaut (5 étagères, 80 cm), bornes refusées (0, 31, largeur 0 ou 501, nom vide), ajout de 2 étagères, retrait d'une étagère vide, retrait refusé avec le numéro des étagères qui contiennent des livres, suppression directe refusée pour une étagère qui n'est pas la dernière ou qui contient un livre, numéro et nom imposés par la base, maximum de 30, suppression d'une armoire (refusée avec livres, acceptée sans), autre compte refusé. Le test lance `perform auth.user_id()` en premier pour charger l'extension JWT de la session. Les tests 01 et 02 ont été adaptés à la numérotation (numéro non modifiable, armoire avec livre).
 
+`db/tests/09_hide_books.sql` (0.14.0) : un livre caché (`copies.hidden_from_friends`) disparaît de `friend_books` et du nombre de livres de `my_friends`, ne peut pas être demandé en prêt, et seul le propriétaire peut le cacher.
+
 **En local** (Postgres nu, Neon simulé par `00_stub_neon.sql`, qui crée aussi les 3 comptes) :
 
 ```sh
@@ -171,6 +173,7 @@ Demande de Jules : rester très simple. Aucune de ces tables n'est lisible direc
 |---|---|
 | `friendships` | demande d'ami par e-mail (`addressee_email`), même sans compte ; `addressee` rempli quand le compte existe ou à l'acceptation ; `status` pending / accepted |
 | `cabinets.hidden_from_friends` | meuble caché : ni lui ni ses livres ne sont visibles des amis |
+| `copies.hidden_from_friends` | livre caché (0.14.0, migration `20261221100000`) : invisible des amis même dans un meuble visible |
 | `loans` | prêt d'un exemplaire à un ami (`borrower`) ou à quelqu'un sans compte (`borrower_name` seul). L'exemplaire **garde son étagère et sa place** : prêté, il est seulement masqué des étagères par l'appli ; au retour il réapparaît où il était. Un seul prêt ouvert par exemplaire |
 | `loan_requests` | « Je peux te l'emprunter ? » d'un ami au propriétaire de la bibliothèque ; accepter crée le prêt |
 | `notifications` | notifications dans l'appli (pas d'e-mail) ; effacées après 180 jours une fois lues |

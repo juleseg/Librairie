@@ -120,3 +120,40 @@ test('Détail : notice UNIMARC BnF → résumé, éditeur, année, collection', 
   assert.deepEqual(parseUnimarc(xml), { summary: 'Un homme tue un Arabe & ne pleure pas.', publisher: 'Gallimard', year: '1971', collection: 'Folio, n° 2' });
   assert.deepEqual(parseUnimarc('<mxc:record></mxc:record>'), { summary: null, publisher: null, year: null, collection: null });
 });
+
+// ---- Import d'un export (0.14.0) ----
+import { readExport, parseCsv } from '../js/books/importfile.js';
+
+test('CSV : guillemets, retour à la ligne dans une cellule, point-virgule', () => {
+  assert.deepEqual(parseCsv('a,"b ""c""\nd",e\r\n1,2,3\n'), [['a', 'b "c"\nd', 'e'], ['1', '2', '3']]);
+  assert.deepEqual(parseCsv('\uFEFFTitre;Auteur\nX;Y'), [['Titre', 'Auteur'], ['X', 'Y']]);
+});
+
+test('Goodreads : ISBN13 au format ="…", livres possédés', () => {
+  const csv = `Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,Bookshelves,Exclusive Shelf,Owned Copies
+1,"L'Étranger",Albert Camus,"Camus, Albert",,="2070360024",="9782070360024",,read,1
+2,"Dune, tome 1",Frank Herbert,"Herbert, Frank",,="",="",to-read,to-read,0
+3,Circé,Madeline Miller,"Miller, Madeline",,="",="",owned,read,0`;
+  const r = readExport(csv);
+  assert.equal(r.kind, 'goodreads');
+  assert.equal(r.hasOwned, true);
+  assert.deepEqual(r.books.map((b) => [b.title, b.isbn, b.owned]), [
+    ["L'Étranger", '9782070360024', true], ['Dune, tome 1', null, false], ['Circé', null, true]]);
+  assert.deepEqual(r.books[0].authors, ['Albert Camus']);
+});
+
+test('The StoryGraph : ISBN/UID et Owned?', () => {
+  const r = readExport('Title,Authors,Contributors,ISBN/UID,Format,Read Status,Owned?\r\nCirce,Madeline Miller,,9781526622419,paperback,read,Yes\r\nX,"A, B",,abc,ebook,to-read,No\r\n');
+  assert.equal(r.kind, 'storygraph');
+  assert.deepEqual(r.books.map((b) => [b.title, b.isbn, b.owned]), [['Circe', '9781526622419', true], ['X', null, false]]);
+  assert.deepEqual(r.books[1].authors, ['A', 'B']);
+});
+
+test('Tableur quelconque : colonnes Titre / Auteur / ISBN, ISBN-10 converti', () => {
+  const r = readExport('Titre;Auteur(s);ISBN\nLe Petit Prince;Saint-Exupéry;978-2-07-061275-8\nL\'Étranger;Camus;2070360024\n');
+  assert.equal(r.kind, 'csv');
+  assert.equal(r.hasOwned, false);
+  assert.deepEqual(r.books.map((b) => b.isbn), ['9782070612758', '9782070360024']);
+  assert.equal(readExport('a,b\n1,2').kind, 'unknown');
+  assert.equal(readExport('').kind, 'empty');
+});

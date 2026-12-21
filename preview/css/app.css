@@ -345,3 +345,12 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .fbox.push .tx { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; }
 .fbox.push .tx i { font-style: normal; color: var(--muted); font-size: .9em; }
 .fbox.push .ac { display: flex; gap: 6px; }
+/* 0.14.0 : « + » sur une étagère remplie, ordre des meubles, import */
+.lib .addbk{position:absolute;right:10px;top:4px;z-index:3;width:34px;height:34px;border-radius:50%;background:var(--l-card);color:var(--l-acc);font-size:22px;font-weight:700;line-height:1;box-shadow:0 1px 4px rgb(0 0 0/.18)}
+.ord{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.or{display:flex;align-items:center;gap:8px}.or b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib .or .sq{width:44px;height:44px;font-size:18px}.lib .or .sq:disabled{opacity:.35}
+.imp-how{margin:8px 0 16px;padding-left:20px;color:var(--l-mute);font-size:14px;line-height:1.5}
+.imp-bar{height:10px;border-radius:999px;background:var(--l-line);overflow:hidden;margin:8px 0}
+.imp-bar i{display:block;height:100%;background:var(--l-acc);transition:width .2s}
+.lib label.btn{display:flex;align-items:center;justify-content:center;cursor:pointer}
