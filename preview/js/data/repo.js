@@ -116,6 +116,7 @@ export const repo = {
       return libs.map((l) => ({
         id: l.id, name: l.name, role: l.role, isOwner: l.role === 'owner', isPersonal: !!l.is_personal,
         ownerName: l.owner_name || '', memberCount: Number(l.member_count) || 1,
+        sharedSpace: !!l.shared_space, sharedWith: l.shared_with || '',
       }));
     });
   },
@@ -226,6 +227,14 @@ export const repo = {
   friendLibrary: (userId) => wrap(async () => {
     const [shelves, books] = await Promise.all([neon.rpc('friend_shelves', { p_friend: userId }), neon.rpc('friend_books', { p_friend: userId })]);
     return { shelves: shelves || [], books: books || [] };
+  }),
+  // Meubles partagés (0.17.0) : le meuble part dans un lieu partagé avec l'ami (ou en revient).
+  shareCabinet: (cabinetId, friendId) => wrap(() => neon.rpc('share_cabinet', { p_cabinet_id: cabinetId, p_friend: friendId })),
+  shareRoom: (roomId, friendId) => wrap(() => neon.rpc('share_room', { p_room_id: roomId, p_friend: friendId })),
+  unshareCabinet: (cabinetId) => wrap(() => neon.rpc('unshare_cabinet', { p_cabinet_id: cabinetId })),
+  // Ranger un exemplaire sur une étagère d'une autre de mes librairies (meuble partagé).
+  moveCopyTo: (copyId, libraryId, shelfId, position) => wrap(async () => {
+    touched(await neon.updateRow('copies', copyId, { library_id: libraryId, shelf_id: shelfId || null, position: shelfId ? position : null }));
   }),
   setCopyHidden: (copyId, hidden) => wrap(async () => {
     touched(await neon.updateRow('copies', copyId, { hidden_from_friends: !!hidden }));

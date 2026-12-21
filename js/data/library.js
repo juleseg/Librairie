@@ -4,35 +4,55 @@ import { repo } from './repo.js';
 
 export const DEFAULT_SHELF_WIDTH = 80;   // la largeur n'est plus utilisée (épaisseur abandonnée), mais la base la demande
 
-export function createLibrary(lib) {
+// spaces : mes lieux partagés (meubles partagés avec des amis, 0.17.0), affichés avec la librairie.
+// Leurs pièces suivent les miennes dans L.rooms, marquées shared = { libId, with }.
+export function createLibrary(lib, spaces = []) {
+  const libs = () => [lib, ...L.spaces];
+  const tag = (rooms, sp) => rooms.map((r) => ({ ...r, libId: sp ? sp.id : lib.id, shared: sp ? { libId: sp.id, with: sp.sharedWith } : null }));
   const L = {
     lib,
-    rooms: [],       // [{ id, name, cabinets: [{ id, name, roomId, shelves: [{ id, number }] }] }]
-    items: [],       // [{ copyId, shelfId, position, createdAt, book, loan }]  loan : prêt en cours ou null
+    spaces,
+    rooms: [],       // [{ id, name, libId, shared, cabinets: [{ id, name, roomId, shelves: [{ id, number }] }] }]
+    items: [],       // [{ copyId, libraryId, shelfId, position, createdAt, book, loan, hidden, addedBy }]  loan : prêt en cours ou null
     reads: new Map(), // bookId → date de lecture (« Lu », propre au compte)
+    people: new Map(), // userId → nom, pour les membres des lieux partagés (« À Oriane » sur la fiche)
+    me: null,
 
     async load() {
-      const [{ copies, books, tree }, loans, reads] = await Promise.all([
-        repo.loadMyBooks(lib.id),
+      const all = libs();
+      const [parts, loans, reads, members] = await Promise.all([
+        Promise.all(all.map((l) => repo.loadMyBooks(l.id))),
         // Prêts et « Lu » : facultatifs (une base pas encore à jour ne bloque pas l'appli).
-        repo.libraryLoans(lib.id).catch(() => []),
+        Promise.all(all.map((l) => repo.libraryLoans(l.id).catch(() => []))).then((x) => x.flat()),
         repo.myReads().catch(() => []),
+        Promise.all(L.spaces.map((sp) => repo.listMembers(sp.id).catch(() => []))).then((x) => x.flat()),
       ]);
-      const byId = new Map(books.map((b) => [b.id, b]));
       const loanOf = new Map(loans.map((l) => [l.copyId, l]));
-      L.rooms = tree.rooms;
-      L.items = copies.filter((c) => byId.has(c.book_id)).map((c) => ({
-        copyId: c.id, shelfId: c.shelf_id ?? null, position: c.position ?? null, createdAt: c.created_at, book: byId.get(c.book_id),
-        loan: loanOf.get(c.id) || null, hidden: !!c.hidden_from_friends,
-      }));
+      L.people = new Map(members.map((m) => [m.userId, m.name]));
+      L.me = members.find((m) => m.isMe)?.userId || L.me;
+      L.rooms = parts.flatMap((p, i) => tag(p.tree.rooms, i ? L.spaces[i - 1] : null));
+      L.items = parts.flatMap((p, i) => {
+        const byId = new Map(p.books.map((b) => [b.id, b]));
+        return p.copies.filter((c) => byId.has(c.book_id)).map((c) => ({
+          copyId: c.id, libraryId: all[i].id, shelfId: c.shelf_id ?? null, position: c.position ?? null, createdAt: c.created_at,
+          book: byId.get(c.book_id), loan: loanOf.get(c.id) || null, hidden: !!c.hidden_from_friends, addedBy: c.added_by || null,
+        }));
+      });
       L.reads = new Map(reads.map((r) => [r.book_id, r.read_on]));
     },
     async reloadLoans() {
-      const loans = await repo.libraryLoans(lib.id);
+      const loans = (await Promise.all(libs().map((l) => repo.libraryLoans(l.id)))).flat();
       const loanOf = new Map(loans.map((l) => [l.copyId, l]));
       for (const it of L.items) it.loan = loanOf.get(it.copyId) || null;
     },
-    async reloadTree() { L.rooms = (await repo.loadStructure(lib.id)).rooms; },
+    async reloadTree() {
+      const trees = await Promise.all(libs().map((l) => repo.loadStructure(l.id)));
+      L.rooms = trees.flatMap((tr, i) => tag(tr.rooms, i ? L.spaces[i - 1] : null));
+    },
+    // Librairie d'une étagère (la mienne ou un lieu partagé).
+    libOfShelf(shelfId) { return (shelfId && L.place(shelfId)?.room.libId) || lib.id; },
+    // Livre ajouté par quelqu'un d'autre (meuble partagé) : son nom, sinon null.
+    ownerName(it) { return it?.addedBy && L.me && it.addedBy !== L.me ? (L.people.get(it.addedBy) || null) : null; },
 
     cabinets() { return L.rooms.flatMap((r) => r.cabinets); },
     cabinet(id) { return L.cabinets().find((c) => c.id === id) || null; },
@@ -68,20 +88,27 @@ export function createLibrary(lib) {
     // ---- Écritures ----
     async addBook(book, shelfId = null) {
       const position = shelfId ? L.nextPosition(shelfId) : null;
-      const copyId = await repo.addCopy({ libraryId: lib.id, bookId: book.id, shelfId, position });
-      const it = { copyId, shelfId, position, createdAt: new Date().toISOString(), book };
+      const libraryId = L.libOfShelf(shelfId);
+      const copyId = await repo.addCopy({ libraryId, bookId: book.id, shelfId, position });
+      const it = { copyId, libraryId, shelfId, position, createdAt: new Date().toISOString(), book, addedBy: L.me };
       L.items.push(it);
       return it;
     },
+    // Vers une étagère d'une autre librairie (meuble partagé ou retour chez moi) : le livre change de librairie.
     async move(copyId, shelfId) {
       const it = L.item(copyId);
       const position = shelfId ? L.nextPosition(shelfId) : null;
-      await repo.placeCopy(copyId, shelfId, position);
-      Object.assign(it, { shelfId, position });
+      const libraryId = shelfId ? L.libOfShelf(shelfId) : it.libraryId;
+      if (libraryId !== it.libraryId) await repo.moveCopyTo(copyId, libraryId, shelfId, position);
+      else await repo.placeCopy(copyId, shelfId, position);
+      Object.assign(it, { shelfId, position, libraryId });
     },
     async restore(copyId, shelfId, position) {
-      await repo.placeCopy(copyId, shelfId, position);
-      Object.assign(L.item(copyId), { shelfId, position });
+      const it = L.item(copyId);
+      const libraryId = shelfId ? L.libOfShelf(shelfId) : it.libraryId;
+      if (libraryId !== it.libraryId) await repo.moveCopyTo(copyId, libraryId, shelfId, position);
+      else await repo.placeCopy(copyId, shelfId, position);
+      Object.assign(it, { shelfId, position, libraryId });
     },
     async remove(copyId) {
       await repo.removeCopy(copyId);
@@ -134,7 +161,8 @@ export function createLibrary(lib) {
     },
     // Pièce où créer un meuble quand les pièces sont masquées : la première, créée au besoin.
     async defaultRoom(name) {
-      if (L.rooms.length) return L.rooms[0].id;
+      const own = L.rooms.find((r) => !r.shared);
+      if (own) return own.id;
       const id = await repo.createRoom(lib.id, { name });
       await L.reloadTree();
       return id;

@@ -15,6 +15,8 @@ const TEXT = {
     return_request: (n, b) => `${n} aimerait récupérer « ${b} ».`,
     loan_new: (n, b) => `${n} t'a prêté « ${b} ».`,
     loan_returned: (n, b) => `${n} a bien récupéré « ${b} ».`,
+    shared_with_you: (n, b, w) => `${n} partage « ${w} » avec toi.`,
+    lent_your_book: (n, b, w) => `${n} a prêté ton livre « ${b} » à ${w}.`,
     announcement: () => 'Message de Librairie',
     someone: 'Quelqu\'un', book: 'un livre',
   },
@@ -27,6 +29,8 @@ const TEXT = {
     return_request: (n, b) => `${n} would like “${b}” back.`,
     loan_new: (n, b) => `${n} lent you “${b}”.`,
     loan_returned: (n, b) => `${n} got “${b}” back.`,
+    shared_with_you: (n, b, w) => `${n} shares “${w}” with you.`,
+    lent_your_book: (n, b, w) => `${n} lent your book “${b}” to ${w}.`,
     announcement: () => 'Message from Librairie',
     someone: 'Someone', book: 'a book',
   },
@@ -34,8 +38,10 @@ const TEXT = {
 
 export function compose(n, lang) {
   const T = TEXT[lang] || TEXT.fr;
-  const line = (T[n.kind] || T.announcement)(n.actor_name || T.someone, n.book_title || T.book);
+  const line = (T[n.kind] || T.announcement)(n.actor_name || T.someone, n.book_title || T.book, n.message || '');
   if (n.kind === 'announcement') return { title: line, body: n.message || '' };
+  // Meuble partagé, livre prêté par une autre : le message est déjà dans la phrase.
+  if (n.kind === 'shared_with_you' || n.kind === 'lent_your_book') return { title: 'Librairie', body: line };
   return { title: 'Librairie', body: n.message ? `${line}\n« ${n.message} »` : line };
 }
 

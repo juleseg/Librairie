@@ -318,6 +318,9 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .chipr input:focus-visible + span{outline:3px solid var(--l-acc);outline-offset:2px}
 .pillrow{margin:0 0 8px}
 .lib .card .hid svg{width:16px;height:16px;vertical-align:-2px;stroke:var(--l-mute)}
+.lib .card .hid.shr svg{stroke:var(--l-acc)}
+.lib .room .shr{font-weight:400;font-size:13px;color:var(--l-mute);margin-left:6px}
+.lib .sh-btn svg,.lib [data-sharecab] svg{width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:2}
 .lib textarea{font:inherit;font-size:16px;border:1.5px solid var(--l-line);background:var(--l-card);color:var(--l-ink);border-radius:12px;padding:10px 12px;width:100%;resize:vertical}
 .lib .pad2{padding:4px 16px 10px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:0 16px 8px}

@@ -47,7 +47,7 @@ export const neon = {
   // Mes livres (étape 7) : tous les exemplaires de la librairie, puis leurs fiches.
   // hidden_from_friends (0.14.0) : relu sans la colonne si la base n'est pas encore à jour.
   selectCopies: (libraryId) => run(() =>
-    client.from('copies').select('id, book_id, shelf_id, position, created_at, hidden_from_friends').eq('library_id', libraryId)
+    client.from('copies').select('id, book_id, shelf_id, position, created_at, hidden_from_friends, added_by').eq('library_id', libraryId)
       .order('created_at', { ascending: true }).range(0, 9999))
     .catch(() => run(() => client.from('copies').select('id, book_id, shelf_id, position, created_at').eq('library_id', libraryId)
       .order('created_at', { ascending: true }).range(0, 9999))),
