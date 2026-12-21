@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.16.0 — 21 décembre 2026 (connexion via le dashboard nuagepean, étape 1)
+
+- **« Se connecter avec nuagepean »** : gros bouton en haut de l'écran de connexion (serveur TrueNAS seulement, et seulement si le client est déclaré). La page part vers dashboard.nuagepean.fr et revient connectée, sans fenêtre surgissante, donc aussi dans l'appli installée. Un compte Librairie existant est retrouvé par son e-mail vérifié (même compte, mêmes livres) ; sinon le compte est créé, e-mail déjà vérifié. Refus avec un message clair si l'e-mail n'est pas vérifié sur nuagepean ou si le compte n'a pas accès à la Librairie (`nuage_apps`). La connexion par e-mail et mot de passe reste.
+- **Signaler un bug / proposer une idée** (Réglages) : ouvre `https://dashboard.nuagepean.fr/tickets/nouveau?app=librairie&page=<page courante>`.
+- Serveur (`server/auth`) : plugin Generic OAuth (découverte OIDC, id_token RS256 vérifié, `client_secret_basic`, PKCE), liaison des comptes (`account.accountLinking`, `trustedProviders: ["nuagepean"]`), contrôle `user.validateUserInfo`. Le client est lu dans `secrets/nuage_oidc_client_id` et `secrets/nuage_oidc_client_secret` ; absents = rien ne change. `GET /auth/sso-providers` dit au front s'il doit montrer le bouton. Jetons de PostgREST inchangés (`definePayload` intact). URL de retour : `https://librairie.nuagepean.fr/auth/callback/nuagepean`.
+- **`POST /auth/admin-token`** pour le futur écran admin du dashboard : en-tête `Authorization: Bearer <secret>` (fichier `secrets/dashboard_admin_secret`, comparaison à temps constant ; fichier absent = 404), corps `{ "email": "…" }` ; renvoie `{ token, expires_in: 300 }` si le compte est dans `private.admins` (sinon 403), jeton signé comme les autres (RS256, même `iss`/`aud`, `role: authenticated`). Le service `secrets` du compose crée `dashboard_admin_secret`.
+- Module `js/sso.js`, test `server/auth/test/sso.test.mjs`. Cache de l'appli en `librairie-v16`.
+
 ## 0.15.0 — 21 décembre 2026 (réglages des amis)
 
 - Roue dentée dans l'onglet Amis : **Réglages des amis**, avec deux interrupteurs (allumés par défaut) : « Mes amis voient mes livres » (éteint : toute la bibliothèque est cachée aux amis) et « Mes amis peuvent me demander un livre » (éteint : ils voient les livres mais sans bouton de demande). L'interrupteur « Notifications sur ce téléphone » y est aussi.

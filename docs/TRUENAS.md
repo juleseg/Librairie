@@ -33,6 +33,24 @@ Le YAML ne contient aucun mot de passe interne : le service `secrets` les tire a
 
 `PUBLIC_URL` vaut `https://librairie.nuagepean.fr` (ancre `x-public-url` en tête du YAML).
 
+## Connexion unique (dashboard nuagepean)
+
+Le dashboard https://dashboard.nuagepean.fr est le fournisseur d'identité (D-039). Côté dashboard : *Administration › Applis › Librairie › Connexion unique*, URL de retour **`https://librairie.nuagepean.fr/auth/callback/nuagepean`**. Il donne un `client_id` et un `client_secret`, à poser dans le dossier des secrets sans que le secret s'affiche (shell du TrueNAS, *System › Shell*) :
+
+```sh
+cd /mnt/MainPool/apps/librairie/secrets
+printf 'client_id : '; read -r CID
+printf '%s' "$CID" | sudo tee nuage_oidc_client_id >/dev/null
+stty -echo; printf 'client_secret (ne s affiche pas) : '; read -r CSEC; stty echo; echo
+printf '%s' "$CSEC" | sudo tee nuage_oidc_client_secret >/dev/null; unset CID CSEC
+sudo chmod 600 nuage_oidc_client_id nuage_oidc_client_secret
+# secret partagé pour l'admin du dashboard (créé aussi par le service « secrets » du YAML à jour)
+sudo sh -c 'umask 077; [ -s dashboard_admin_secret ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > dashboard_admin_secret'
+sudo ls -l
+```
+
+Puis redémarrer l'app (*Apps › librairie › Redémarrer*) : le journal de `auth` affiche `connexion via nuagepean : activée`. Sans ces fichiers, l'appli marche comme avant (pas de bouton). Pour couper : effacer les deux fichiers `nuage_oidc_*` et redémarrer.
+
 ## Installation
 
 1. Cloudflare : Zero Trust > Networks > Tunnels > « truenas » > *Public Hostname* > ajouter `librairie.nuagepean.fr` → `HTTP` `192.168.1.159:8480`.

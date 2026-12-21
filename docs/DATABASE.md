@@ -163,6 +163,8 @@ insert into private.admins (user_id)
 select id from neon_auth."user" where email = '<adresse du compte>';
 ```
 
+Dashboard nuagepean (0.16.0) : `POST /auth/admin-token` délivre un jeton de 5 minutes au nom d'un compte de cette table, pour que le dashboard appelle `admin_stats`, `admin_users`, `admin_announce`, `missing_report_list` et `resolve_missing_report` (voir CHANGELOG 0.16.0).
+
 Catalogues interrogés à chaque scan : BnF (SRU `catalogue.bnf.fr/api/SRU`, CORS ouvert, sans clé), Open Library, Google Books (sans clé, quota limité). Autres catalogues étudiés, non branchés : Sudoc (bibliothèques universitaires, bon complément pour les livres français), ISBNdb (payant), Electre/Dilicom (professionnels, payants), Decitre, Fnac, Amazon (pas d'API ouverte).
 
 ## Amis, prêts et notifications (0.11.0, migration `20261220100000`)
