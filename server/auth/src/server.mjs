@@ -99,7 +99,7 @@ if (env.PUSH !== 'off') {
 const handler = toNodeHandler(auth);
 
 // Jeton admin pour le dashboard (POST /auth/admin-token) : le dashboard appelle les RPC admin au nom
-// d'un admin de la Librairie. Protégé par un secret partagé ; ni le secret ni le jeton ne sont journalisés.
+// d'un admin ou d'un modérateur de la Librairie. Protégé par un secret partagé ; ni le secret ni le jeton ne sont journalisés.
 const ADMIN_SECRET = readOptional('dashboard_admin_secret');
 const digest = (v) => createHash('sha256').update(String(v)).digest();
 const sameSecret = (given) => timingSafeEqual(digest(given), digest(ADMIN_SECRET));
@@ -123,9 +123,13 @@ async function adminToken(req, res) {
   try { email = JSON.parse(await readBody(req))?.email; } catch { json(res, 400, { error: 'bad_request' }); return; }
   if (typeof email !== 'string' || !email.includes('@')) { json(res, 400, { error: 'bad_request' }); return; }
   const { rows } = await adminPool.query(
-    `select u.id, u.email, u.name from neon_auth."user" u join private.admins a on a.user_id = u.id
+    `select u.id, u.email, u.name,
+            case when exists (select 1 from private.admins a where a.user_id = u.id) then 'admin'
+                 when exists (select 1 from private.moderators m where m.user_id = u.id) then 'moderator' end as staff_role
+       from neon_auth."user" u
       where lower(u.email) = lower($1) limit 1`, [email.trim()]);
-  if (!rows.length) { json(res, 403, { error: 'not_admin' }); return; }
+  // Administrateurs et modérateurs (0.20.0) ; chaque RPC vérifie ensuite ce que le rôle permet.
+  if (!rows.length || !rows[0].staff_role) { json(res, 403, { error: 'not_admin' }); return; }
   const u = rows[0];
   const now = Math.floor(Date.now() / 1000);
   const expiresIn = 5 * 60;
@@ -133,7 +137,7 @@ async function adminToken(req, res) {
   const { token } = await auth.api.signJWT({ body: { payload: {
     sub: u.id, role: 'authenticated', email: u.email, name: u.name, iat: now, exp: now + expiresIn,
   } } });
-  json(res, 200, { token, expires_in: expiresIn });
+  json(res, 200, { token, expires_in: expiresIn, role: u.staff_role });
 }
 
 http.createServer((req, res) => {

@@ -173,6 +173,8 @@ Livre retrouvé (0.18.0, migration `20261221200000`) : `admin_book_found(p_isbn,
 
 Catalogues interrogés à chaque scan : BnF (SRU `catalogue.bnf.fr/api/SRU`, CORS ouvert, sans clé), Open Library, Google Books (sans clé, quota limité). Autres catalogues étudiés, non branchés : Sudoc (bibliothèques universitaires, bon complément pour les livres français), ISBNdb (payant), Electre/Dilicom (professionnels, payants), Decitre, Fnac, Amazon (pas d'API ouverte).
 
+Modérateurs (0.20.0, migration `20261221230000`) : table `private.moderators` (comme `private.admins`). Un modérateur traite les livres introuvables depuis le dashboard : `missing_report_list`, `resolve_missing_report`, `admin_missing_reporters`, `admin_book_found` (contrôle `private.is_staff()` = admin ou modérateur). Tout le reste (comptes, statistiques, annonces, admins, modérateurs) reste aux administrateurs. `admin_my_role()` renvoie `admin`, `moderator` ou null ; `admin_set_moderator(p_user, p_on)` et `admin_moderators()` sont réservées aux admins. `/auth/admin-token` donne aussi un jeton aux modérateurs et renvoie `role`. Test `db/tests/15_moderators.sql`.
+
 ## Amis, prêts et notifications (0.11.0, migration `20261220100000`)
 
 Demande de Jules : rester très simple. Aucune de ces tables n'est lisible directement : tout passe par des fonctions `security definer` qui vérifient les droits (test `db/tests/06_friends_loans.sql`).
