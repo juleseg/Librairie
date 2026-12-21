@@ -538,7 +538,7 @@ async function busy(btn, fn) {
 }
 
 // Interrupteur « Notifications sur ce téléphone » des réglages.
-function showPushState(st) {
+export function showPushState(st) {
   const b = $('#b-push');
   if (!b) return;
   b.setAttribute('aria-checked', String(st === 'on'));

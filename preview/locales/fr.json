@@ -535,5 +535,17 @@
   "import.unknown": "Ce fichier ne ressemble pas à un export de livres (il faut au moins une colonne Titre ou ISBN).",
   "import.empty": "Aucun livre dans ce fichier.",
   "import.unreadable": "Impossible de lire ce fichier.",
-  "err.import_notitle": "ISBN introuvable et pas de titre"
+  "err.import_notitle": "ISBN introuvable et pas de titre",
+  "fset.title": "Réglages des amis",
+  "fset.share": "Mes amis voient mes livres",
+  "fset.shareHelp": "Éteint : toute ta bibliothèque leur est cachée.",
+  "fset.requests": "Mes amis peuvent me demander un livre",
+  "fset.requestsHelp": "Éteint : ils voient tes livres mais ne peuvent pas te les demander.",
+  "fset.hideTip": "Pour cacher un seul meuble ou un seul livre : dans ses réglages, « Caché à mes amis ».",
+  "fset.share.on": "Tes amis voient de nouveau tes livres.",
+  "fset.share.off": "Tes livres sont cachés à tes amis.",
+  "fset.requests.on": "Tes amis peuvent te demander des livres.",
+  "fset.requests.off": "Plus de demandes de prêt.",
+  "fset.noRequests": "{name} ne prend pas de demandes de prêt pour l'instant.",
+  "err.requests_off": "Cet ami ne prend pas de demandes de prêt pour l'instant."
 }

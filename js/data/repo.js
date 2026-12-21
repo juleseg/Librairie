@@ -9,6 +9,7 @@ export function toCode(e) {
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
   // Amis et prêts (0.11.0).
   if (/user_not_found/.test(text)) return 'user_not_found';
+  if (/requests_off/.test(text)) return 'requests_off';
   if (/username_taken/.test(text)) return 'username_taken';
   if (/bad_username/.test(text)) return 'bad_username';
   if (/not_friend/.test(text)) return 'not_friend';
@@ -210,11 +211,14 @@ export const repo = {
   }),
   myProfile: () => wrap(async () => {
     const r = ((await neon.rpc('my_profile', {})) || [])[0] || {};
-    return { code: r.friend_code || '', username: r.username || '' };
+    return { code: r.friend_code || '', username: r.username || '', shareBooks: r.share_books !== false, allowRequests: r.allow_requests !== false };
   }),
+  // Réglages des amis (0.15.0) : null = inchangé.
+  setFriendSettings: ({ shareBooks = null, allowRequests = null } = {}) => wrap(() =>
+    neon.rpc('set_friend_settings', { p_share_books: shareBooks, p_allow_requests: allowRequests })),
   setUsername: (name) => wrap(() => neon.rpc('set_username', { p_username: String(name ?? '').trim() })),
   myFriends: () => wrap(async () => ((await neon.rpc('my_friends', {})) || []).map((f) => ({
-    id: f.friendship_id, userId: f.user_id, name: f.name, email: f.email, username: f.username || '', state: f.state, since: f.since, books: f.books == null ? null : Number(f.books),
+    id: f.friendship_id, userId: f.user_id, name: f.name, email: f.email, username: f.username || '', state: f.state, since: f.since, books: f.books == null ? null : Number(f.books), asksOk: f.asks_ok !== false,
   }))),
   answerFriend: (id, accept) => wrap(() => neon.rpc('answer_friend', { p_friendship_id: id, p_accept: !!accept })),
   removeFriend: (id) => wrap(() => neon.rpc('remove_friend', { p_friendship_id: id })),

@@ -5,7 +5,7 @@ import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
 import { pushSupported, pushState, pushDismissed, dismissPush, enablePush } from '../push.js';
 import { cover, colorFor, hash } from './cover.js';
-import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, ICON } from './lib.js';
+import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, ICON, showPushState } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 // Ce que montre l'onglet : rechargé à chaque ouverture, gardé pour les vues suivantes.
@@ -51,6 +51,7 @@ async function loadAll() {
 // ---------- L'onglet Amis ----------
 export async function friendsView(opts = {}) {
   $('#lh').innerHTML = `<h1>${t('friends.title')}</h1>
+    <button type="button" class="ib" id="f-settings" aria-label="${esc(t('fset.title'))}">${ICON.gear}</button>
     <button type="button" class="ib" id="f-addfriend" aria-label="${esc(t('friends.add'))}">${PLUS}</button>`;
   const lm = $('#lm');
   if (!F.loaded || opts.reload) {
@@ -137,6 +138,7 @@ function profileCard() {
     <div class="code"><span>${t('friends.myCode')}</span><b>${esc(fmtCode(p.code))}</b></div>
     <div class="code"><span>${t('friends.myName')}</span>${p.username ? `<b>@${esc(p.username)}</b>` : `<i>${t('friends.noName')}</i>`}</div>
     <p class="hint">${t('friends.codeHelp')}</p>
+    ${p.shareBooks === false ? `<p class="hint warnx">${t('fset.share.off')}</p>` : ''}
     <div class="row2"><button type="button" class="btn sm" id="f-sharecode">${t('friends.shareCode')}</button>
     <button type="button" class="btn alt sm" id="f-setname">${t(p.username ? 'friends.editName' : 'friends.chooseName')}</button></div></section>`;
 }
@@ -262,9 +264,36 @@ function openFriendBook(copyId) {
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div>
     <div class="meta">${esc(t('friends.at', { name: FL.name }))} · ${esc(fPath(it.shelfId))}</div></div></div>
     ${state}${mine ? `<p class="hint">${t('friends.youHaveIt')}</p>` : ''}
-    ${it.asked ? '' : `<form id="f-ask" data-copy="${it.copyId}" novalidate>
+    ${it.asked ? '' : !friendAsksOk() ? `<p class="hint">${esc(t('fset.noRequests', { name: FL.name }))}</p>` : `<form id="f-ask" data-copy="${it.copyId}" novalidate>
       <label class="fld">${t('friends.askMsg')}<input id="fa-msg" maxlength="300" autocomplete="off" placeholder="${esc(t('friends.askPh'))}"></label>
       <button type="submit" class="btn wide">${t('friends.askBorrow', { name: FL.name })}</button></form>`}`);
+}
+
+const friendAsksOk = () => F.friends.find((x) => x.userId === FL?.userId)?.asksOk !== false;
+
+// Réglages des amis (0.15.0) : deux interrupteurs simples, plus les notifications de ce téléphone.
+async function openFriendSettings() {
+  if (!F.profile) F.profile = await repo.myProfile().catch(() => null);
+  const p = F.profile || { shareBooks: true, allowRequests: true };
+  const sw = (key, on, label, help) => `<div class="tg"><div>${label}<small>${help}</small></div>
+    <button type="button" class="sw" role="switch" data-fset="${key}" aria-checked="${on}" aria-label="${esc(label)}"></button></div>`;
+  openSheet(`<h2>${t('fset.title')}</h2>
+    ${sw('share', p.shareBooks, t('fset.share'), t('fset.shareHelp'))}
+    ${sw('requests', p.allowRequests, t('fset.requests'), t('fset.requestsHelp'))}
+    ${pushSupported() ? `<div class="tg"><div>${t('push.label')}<small id="push-help">${t('push.help')}</small></div><button type="button" class="sw" role="switch" id="b-push" aria-checked="false" aria-label="${esc(t('push.label'))}"></button></div>` : ''}
+    <p class="hint">${t('fset.hideTip')}</p>`);
+  if (pushSupported()) pushState().then(showPushState);
+}
+
+async function toggleFriendSetting(tg) {
+  const on = tg.getAttribute('aria-checked') !== 'true';
+  const key = tg.dataset.fset === 'share' ? 'shareBooks' : 'allowRequests';
+  tg.setAttribute('aria-checked', String(on));
+  try {
+    await repo.setFriendSettings({ [key]: on });
+    if (F.profile) F.profile[key] = on;
+    toast(t(`fset.${tg.dataset.fset}.${on ? 'on' : 'off'}`));
+  } catch (err) { tg.setAttribute('aria-checked', String(!on)); toastError(err); }
 }
 
 function openFriendOptions() {
@@ -295,6 +324,8 @@ export function friendsClick(tg) {
   if (tg.id === 'f-addfriend' || tg.id === 'f-addfriend2') { openAddFriend(); return true; }
   if (tg.id === 'f-sharecode') { shareCode(); return true; }
   if (tg.id === 'f-setname') { openUsername(); return true; }
+  if (tg.id === 'f-settings') { openFriendSettings(); return true; }
+  if (d.fset) { toggleFriendSetting(tg); return true; }
   if (tg.id === 'f-pushno') { dismissPush(); $('#f-push')?.remove(); return true; }
   if (tg.id === 'f-pushon') {
     tg.disabled = true;

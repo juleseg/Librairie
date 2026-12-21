@@ -535,5 +535,17 @@
   "import.unknown": "This file doesn't look like a book export (it needs at least a Title or ISBN column).",
   "import.empty": "No books in this file.",
   "import.unreadable": "Can't read this file.",
-  "err.import_notitle": "ISBN not found and no title"
+  "err.import_notitle": "ISBN not found and no title",
+  "fset.title": "Friend settings",
+  "fset.share": "My friends can see my books",
+  "fset.shareHelp": "Off: your whole library is hidden from them.",
+  "fset.requests": "My friends can ask to borrow",
+  "fset.requestsHelp": "Off: they see your books but can't ask for them.",
+  "fset.hideTip": "To hide just one bookcase or one book: open its settings, “Hidden from my friends”.",
+  "fset.share.on": "Your friends can see your books again.",
+  "fset.share.off": "Your books are hidden from your friends.",
+  "fset.requests.on": "Your friends can ask to borrow books.",
+  "fset.requests.off": "No more borrow requests.",
+  "fset.noRequests": "{name} isn't taking borrow requests right now.",
+  "err.requests_off": "This friend isn't taking borrow requests right now."
 }

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.15.0 — 21 décembre 2026 (réglages des amis)
+
+- Roue dentée dans l'onglet Amis : **Réglages des amis**, avec deux interrupteurs (allumés par défaut) : « Mes amis voient mes livres » (éteint : toute la bibliothèque est cachée aux amis) et « Mes amis peuvent me demander un livre » (éteint : ils voient les livres mais sans bouton de demande). L'interrupteur « Notifications sur ce téléphone » y est aussi.
+- Chez un ami qui ne prend pas de demandes, la fiche d'un livre le dit au lieu d'afficher le formulaire.
+- Migration `20261221140000_friend_settings.sql` (`profiles.share_books`, `profiles.allow_requests`, `set_friend_settings`, `my_profile` et `my_friends` (colonne `asks_ok`) revus, `friend_shelves`, `friend_books`, `request_loan` en tiennent compte), test `db/tests/10_friend_settings.sql`.
+
 ## 0.14.0 — 21 décembre 2026 (retours de Biboune)
 
 - **« Visible à mes amis » dès la création d'un meuble** : interrupteur dans « Ajouter un meuble » (activé par défaut). Éteint, le meuble est créé déjà caché.
