@@ -576,5 +576,6 @@
   "share.bookOf": "Belongs to {name}",
   "note.shared_with_you": "{name} shares “{who}” with you: find it in My home.",
   "note.lent_your_book": "{name} lent your book “{book}” to {who}.",
+  "note.book_found": "Good news: “{book}” was found. If you didn't already have it, it's waiting in “To shelve”.",
   "err.empty_room": "This room has no bookcase yet."
 }

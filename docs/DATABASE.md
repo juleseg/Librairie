@@ -169,6 +169,8 @@ Dashboard nuagepean (0.16.0) : `POST /auth/admin-token` délivre un jeton de 5 m
 
 Fonctions ajoutées pour le dashboard (0.17.1, migration `20261221190000`, demande D-librairie-3, serveur du NAS seulement) : `admin_missing_reporters(p_isbn)` (qui a signalé un ISBN), `admin_announcements(p_limit default 50)` (une ligne par annonce envoyée, avec le nombre de destinataires et de lectures), `admin_set_admin(p_user, p_on)` (nommer ou retirer un administrateur depuis le dashboard ; refus avec `hint` `self`, `last_admin` ou `gone`). Test `db/tests/12_admin_dashboard.sql`. Signatures exactes : contrat `contrats/librairie.md` du dépôt juleseg/dashboard.
 
+Livre retrouvé (0.18.0, migration `20261221200000`) : `admin_book_found(p_isbn, p_title, p_authors, p_cover_url, p_pages, p_source)`, appelée par le dashboard quand l'admin valide une fiche trouvée pour un ISBN signalé. Crée la fiche ou complète une fiche `manual`, ajoute un exemplaire non rangé dans la librairie personnelle de chaque signaleur qui ne l'a pas déjà, marque les signalements traités, notifie (`book_found`). Renvoie le nombre de comptes où le livre a été ajouté. Test `db/tests/13_book_found.sql`.
+
 Catalogues interrogés à chaque scan : BnF (SRU `catalogue.bnf.fr/api/SRU`, CORS ouvert, sans clé), Open Library, Google Books (sans clé, quota limité). Autres catalogues étudiés, non branchés : Sudoc (bibliothèques universitaires, bon complément pour les livres français), ISBNdb (payant), Electre/Dilicom (professionnels, payants), Decitre, Fnac, Amazon (pas d'API ouverte).
 
 ## Amis, prêts et notifications (0.11.0, migration `20261220100000`)
