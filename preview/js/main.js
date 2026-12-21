@@ -7,6 +7,7 @@ import { renderShare } from './ui/share.js';
 import { renderInvite } from './ui/invite.js';
 import { initPwa } from './pwa.js';
 import { parseInviteToken, pickActive } from './domain/sharing.js';
+import { takeSsoError } from './sso.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
 let current = { name: 'login', data: {} };
@@ -94,6 +95,8 @@ async function start() {
     store.set(INVITE, token);
     history.replaceState(null, '', location.pathname + location.hash);
   }
+  // Retour du dashboard nuagepean en échec : ?error=… dans l'adresse.
+  const ssoError = takeSsoError();
   await setLang(detectLang());
   showPreviewBanner();
   const sel = document.getElementById('lang');
@@ -102,7 +105,7 @@ async function start() {
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
   if (await repo.hasSession()) await showHome();
-  else ctx.go('login');
+  else ctx.go('login', ssoError ? { ssoError } : {});
 }
 
 start().catch((e) => {

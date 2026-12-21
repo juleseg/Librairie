@@ -1,6 +1,7 @@
 import { repo } from '../data/repo.js';
 import { t } from '../i18n.js';
 import { app, esc, busy, showError, showMessage } from './dom.js';
+import { ssoAvailable, startSso } from '../sso.js';
 
 const PENDING = 'pendingEmail';
 const getPending = () => { try { return sessionStorage.getItem(PENDING) || ''; } catch { return ''; } };
@@ -30,15 +31,24 @@ const isCode = (c) => /^\d{6}$/.test(c);
 const hasInvite = () => { try { return !!localStorage.getItem('pendingInvite'); } catch { return false; } };
 
 // ctx.onLoggedIn() est appelé quand la session est ouverte ; ctx.go(nom, données) change d'écran.
-export function renderLogin(ctx, { notice = '' } = {}) {
+// ssoError : clé de traduction d'un échec au retour du dashboard nuagepean.
+export function renderLogin(ctx, { notice = '', ssoError = '' } = {}) {
   app().innerHTML = `<h1>${t('login.title')}</h1>${msgBox}
+    <div class="stack sso" id="sso" hidden><button type="button" class="sso-btn" id="ssoBtn">${t('sso.button')}</button>
+    <p class="sso-or">${t('sso.or')}</p></div>
     <form id="f">${emailField(getPending())}${passField(t('field.password'), 'current-password')}
     <button type="submit">${t('login.submit')}</button></form>
     <div class="stack"><button class="secondary" id="toSignup">${t('login.toSignup')}</button>
     <button class="link" id="forgot">${t('login.forgot')}</button>
     <a class="aboutlink" href="about.html">${t('about.link')}</a></div>`;
-  if (notice) showMessage('ok', notice);
+  if (ssoError) showMessage('error', t(ssoError));
+  else if (notice) showMessage('ok', notice);
   else if (hasInvite()) showMessage('ok', t('invite.loginHint'));
+  // Bouton « Se connecter avec nuagepean » : seulement si le serveur a un client déclaré dans le dashboard.
+  const sso = app().querySelector('#sso');
+  ssoAvailable().then((on) => { if (on && sso.isConnected) sso.hidden = false; });
+  const ssoBtn = app().querySelector('#ssoBtn');
+  ssoBtn.onclick = () => busy(ssoBtn, startSso);
   const f = app().querySelector('#f');
   f.onsubmit = (ev) => {
     ev.preventDefault();

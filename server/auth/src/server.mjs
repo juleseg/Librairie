@@ -2,6 +2,7 @@
 import http from 'node:http';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import path from 'node:path';
 import pg from 'pg';
 import { toNodeHandler } from 'better-auth/node';
@@ -11,6 +12,11 @@ import { importFromNeon } from './import-neon.mjs';
 import { startPush } from './push.mjs';
 
 const env = { ...process.env };
+// Fichier facultatif du dossier secrets : son contenu, ou '' s'il est absent ou vide.
+const readOptional = (f) => {
+  if (!env.SECRETS_DIR) return '';
+  try { return readFileSync(path.join(env.SECRETS_DIR, f), 'utf8').trim(); } catch { return ''; }
+};
 // Secrets créés sur le serveur par le service « secrets » (compose.yaml), jamais écrits dans le YAML.
 if (env.SECRETS_DIR) {
   const read = (f) => readFileSync(path.join(env.SECRETS_DIR, f), 'utf8').trim();
@@ -46,7 +52,14 @@ await waitForDb();
 await migrate(adminPool, MIGRATIONS_DIR, { authenticatorPassword: env.AUTHENTICATOR_PASSWORD });
 if (env.IMPORT_FROM_NEON_URL) await importFromNeon(adminPool, env.IMPORT_FROM_NEON_URL);
 
-const auth = createAuth({ pool: authPool, publicUrl: PUBLIC_URL, extraOrigins, secret: SECRET });
+// Connexion unique via le dashboard nuagepean : seulement si les deux fichiers du client sont posés.
+const oidc = { clientId: readOptional('nuage_oidc_client_id'), clientSecret: readOptional('nuage_oidc_client_secret') };
+const ssoOn = !!(oidc.clientId && oidc.clientSecret);
+console.log(`[auth] connexion via nuagepean : ${ssoOn ? 'activée' : 'désactivée (fichiers nuage_oidc_* absents)'}`);
+const auth = createAuth({
+  pool: authPool, publicUrl: PUBLIC_URL, extraOrigins, secret: SECRET,
+  oidc: ssoOn ? oidc : null, discoveryUrl: env.NUAGE_DISCOVERY_URL || undefined,
+});
 
 // Clé de signature : créée au premier démarrage ; la clé publique (JWKS) va dans un fichier lu par PostgREST.
 const jwks = await auth.api.getJwks();
@@ -65,8 +78,53 @@ if (env.PUSH !== 'off') {
 }
 
 const handler = toNodeHandler(auth);
+
+// Jeton admin pour le dashboard (POST /auth/admin-token) : le dashboard appelle les RPC admin au nom
+// d'un admin de la Librairie. Protégé par un secret partagé ; ni le secret ni le jeton ne sont journalisés.
+const ADMIN_SECRET = readOptional('dashboard_admin_secret');
+const digest = (v) => createHash('sha256').update(String(v)).digest();
+const sameSecret = (given) => timingSafeEqual(digest(given), digest(ADMIN_SECRET));
+const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+
+function readBody(req, limit = 4096) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('too_large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function adminToken(req, res) {
+  if (!ADMIN_SECRET) { res.writeHead(404).end(); return; }
+  if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return; }
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+  if (!m || !sameSecret(m[1].trim())) { json(res, 401, { error: 'unauthorized' }); return; }
+  let email;
+  try { email = JSON.parse(await readBody(req))?.email; } catch { json(res, 400, { error: 'bad_request' }); return; }
+  if (typeof email !== 'string' || !email.includes('@')) { json(res, 400, { error: 'bad_request' }); return; }
+  const { rows } = await adminPool.query(
+    `select u.id, u.email, u.name from neon_auth."user" u join private.admins a on a.user_id = u.id
+      where lower(u.email) = lower($1) limit 1`, [email.trim()]);
+  if (!rows.length) { json(res, 403, { error: 'not_admin' }); return; }
+  const u = rows[0];
+  const now = Math.floor(Date.now() / 1000);
+  const expiresIn = 5 * 60;
+  // Même charge utile que les jetons de connexion (definePayload), même clé RS256, même iss/aud.
+  const { token } = await auth.api.signJWT({ body: { payload: {
+    sub: u.id, role: 'authenticated', email: u.email, name: u.name, iat: now, exp: now + expiresIn,
+  } } });
+  json(res, 200, { token, expires_in: expiresIn });
+}
+
 http.createServer((req, res) => {
   if (req.url === '/healthz') { res.writeHead(200).end('ok'); return; }
+  // Le front demande s'il doit montrer « Se connecter avec nuagepean ».
+  if (req.url === '/auth/sso-providers') { json(res, 200, { providers: ssoOn ? ['nuagepean'] : [] }); return; }
+  if (req.url === '/auth/admin-token' || req.url.startsWith('/auth/admin-token?')) {
+    adminToken(req, res).catch((e) => { console.error(`[admin-token] erreur : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
+    return;
+  }
   if (req.url.startsWith('/auth/')) { handler(req, res); return; }
   res.writeHead(404).end();
 }).listen(PORT, () => console.log(`[auth] prêt sur le port ${PORT} pour ${PUBLIC_URL}`));

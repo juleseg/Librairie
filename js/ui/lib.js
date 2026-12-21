@@ -8,6 +8,7 @@ import { cover, spineStyle, colorFor, hash, setCoverLookup } from './cover.js';
 import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { installMode, promptInstall } from '../pwa.js';
+import { ticketUrl } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { adminView, adminClick, adminSubmit } from './admin.js';
@@ -405,6 +406,7 @@ function openSettings() {
     ${mode === 'prompt' ? `<button type="button" class="btn alt wide" id="b-install">${t('install.button')}</button>` : mode === 'ios' ? `<p class="hint">${t('install.ios')}</p>` : ''}
     <button type="button" class="btn alt wide" id="b-shareapp">${t('about.share')}</button>
     <a class="btn alt wide" href="about.html">${t('about.open')}</a>
+    <a class="btn alt wide" href="${esc(ticketUrl())}" target="_blank" rel="noopener">${t('ticket.open')}</a>
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
     ${S.admin ? `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>` : ''}
     <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);

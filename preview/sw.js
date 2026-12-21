@@ -2,12 +2,12 @@
 // Stratégie « réseau d'abord » : une mise à jour poussée sur GitHub est vue tout de suite ;
 // le cache ne sert qu'en secours, hors ligne. Les appels aux comptes, aux données (Neon ou /auth et
 // /rest du serveur) et aux catalogues ne passent jamais par le cache.
-const CACHE = 'librairie-v15';
+const CACHE = 'librairie-v16';
 // Réseau trop lent (« lie-fi ») : au-delà de ce délai, on sert la copie en cache si elle existe (D-035).
 const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/main.js', 'js/i18n.js', 'js/config.js', 'js/pwa.js', 'js/push.js',
+  'js/main.js', 'js/i18n.js', 'js/config.js', 'js/pwa.js', 'js/push.js', 'js/sso.js',
   'js/data/repo.js', 'js/data/neon-repo.js', 'js/data/library.js',
   'js/domain/books.js', 'js/domain/sharing.js', 'js/domain/shelves.js',
   'js/books/isbn.js', 'js/books/lookup.js', 'js/books/http.js', 'js/books/openlibrary.js', 'js/books/googlebooks.js', 'js/books/bnf.js', 'js/books/sources.js', 'js/books/details.js', 'js/books/importfile.js',
