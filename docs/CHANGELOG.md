@@ -7,6 +7,13 @@
 - **Ordre des meubles** : Réglages › « Ordre des meubles ». Flèches ↑ ↓ pour déplacer un meuble, et « Trier de A à Z » par pièce. L'ordre est enregistré dans la base (`cabinets.sort_order`), donc le même sur tous les téléphones et chez les amis.
 - **Cacher un livre à ses amis** : interrupteur « Caché à mes amis » sur la fiche d'un livre, même dans un meuble visible (plus besoin de créer chaque meuble en double). Le réglage par meuble reste. Migration `20261221100000_hide_books.sql` (`copies.hidden_from_friends`, `friend_books`, `my_friends`, `request_loan` revus), test `db/tests/09_hide_books.sql`.
 - **Importer des livres** : Réglages › « Importer des livres ». Fichier d'export **Goodreads** (Export Library), **The StoryGraph** (Export StoryGraph Library) ou n'importe quel **CSV** avec des colonnes Titre / Auteur / ISBN (Booknode n'a pas d'export officiel). Option « Seulement les livres que je possède » quand le fichier le dit (Goodreads : Owned Copies ou étagère « owned » ; StoryGraph : Owned?). Chaque ISBN est cherché comme au scan ; sinon la fiche est faite avec le titre et l'auteur du fichier. Les livres arrivent dans « À ranger », les doublons sont ignorés, 2000 livres au plus par import. Modules `js/books/importfile.js` (lecture du fichier, testée) et `js/ui/import.js`.
+- Cache de l'appli en `librairie-v14`.
+
+## 0.13.1 — 21 décembre 2026 (GitHub Pages renvoie vers le NAS)
+
+- L'ancienne adresse juleseg.github.io/Librairie/ renvoie vers https://librairie.nuagepean.fr (même page, `/preview/` compris), pour n'avoir qu'une seule base (D-038).
+- Le cache de l'appli passe en `librairie-v13` pour que les téléphones prennent la redirection.
+- Neon reste intact jusqu'au 28/12/2026, puis il est supprimé.
 
 ## 0.13.0 — 20 décembre 2026 (notifications sur le téléphone)
 
