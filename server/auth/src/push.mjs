@@ -4,6 +4,7 @@
 // notification aux appareils abonnés de son destinataire. Un abonnement expiré (404, 410) est effacé.
 import pg from 'pg';
 import * as webpush from 'web-push';
+import { journal } from './journal.mjs';
 
 const TEXT = {
   fr: {
@@ -71,6 +72,7 @@ async function deliver(pool, id, send) {
         await pool.query('delete from public.push_subscriptions where endpoint = $1', [s.endpoint]);
       } else {
         console.warn(`[push] envoi refusé (${e.statusCode || e.message})`);
+        journal('warn', 'push_echec', `Notification sur le téléphone non envoyée (${e.statusCode || e.message})`, { details: { kind: n.kind } });
       }
     }
   }));

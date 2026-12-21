@@ -251,18 +251,8 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .lib .toast button{color:var(--l-bg);font-weight:800;text-decoration:underline;min-height:36px}
 @media (prefers-reduced-motion:reduce){.res,.cam .flash.on,.spin{animation:none}.lib .sw::after,.ri{transition:none}}
 
-/* Page d'administration : livres introuvables */
+/* Marges intérieures (listes, aides) */
 .lib .pad { padding: 0 16px; }
-.lib .adm { list-style: none; margin: 8px 0 24px; padding: 0 12px; display: grid; gap: 10px; }
-.lib .adm > li { background: var(--card, light-dark(#fff, #222)); border-radius: 12px; padding: 12px; display: grid; gap: 6px; box-shadow: 0 1px 3px #0002; }
-.lib .adm > li.done { opacity: .6; }
-.lib .adm .l1 { display: flex; gap: 8px; align-items: center; }
-.lib .adm .mono { font-family: ui-monospace, monospace; letter-spacing: .02em; }
-.lib .adm .row2 { flex-wrap: wrap; }
-.lib .adm a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-.lib .ck { list-style: none; margin: 0; padding: 8px; border-radius: 8px; background: light-dark(#f3f1ec, #2b2b2b); font-size: .9em; display: grid; gap: 4px; }
-.lib .ck .okk { color: light-dark(#1d7a3a, #6fd08c); font-weight: 700; }
-.lib .ck .ko { color: light-dark(#a33, #f08080); }
 
 /* Mot de passe : bouton « œil » dans le champ */
 .pw{position:relative;display:block}
@@ -323,10 +313,6 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .lib .sh-btn svg,.lib [data-sharecab] svg{width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:2}
 .lib textarea{font:inherit;font-size:16px;border:1.5px solid var(--l-line);background:var(--l-card);color:var(--l-ink);border-radius:12px;padding:10px 12px;width:100%;resize:vertical}
 .lib .pad2{padding:4px 16px 10px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:0 16px 8px}
-.kpi{background:var(--l-card);border-radius:12px;padding:10px;display:flex;flex-direction:column}
-.kpi b{font-size:22px;line-height:1.1}.kpi span{color:var(--l-mute);font-size:13px}
-.pill.warnp{background:#c0362c;color:#fff}
 .lib a.btn{text-decoration:none}
 .aboutlink{display:block;text-align:center;color:var(--muted);font-size:.9rem;padding:8px}
 /* 0.11.1 : 4 onglets + scan au milieu */

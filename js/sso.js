@@ -50,5 +50,7 @@ export function takeSsoError() {
 }
 
 // « Signaler un bug / proposer une idée » : les tickets vivent dans le dashboard.
+// « Écrire à l'admin » : messagerie du dashboard (D-librairie-7).
+export const MESSAGES_URL = `${DASHBOARD}/messages.html`;
 export const ticketUrl = (page = location.href) =>
   `${DASHBOARD}/tickets/nouveau?app=librairie&page=${encodeURIComponent(page)}`;

@@ -8,10 +8,9 @@ import { cover, spineStyle, colorFor, hash, setCoverLookup } from './cover.js';
 import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { installMode, promptInstall } from '../pwa.js';
-import { ticketUrl } from '../sso.js';
+import { ticketUrl, MESSAGES_URL } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
-import { adminView, adminClick, adminSubmit } from './admin.js';
 import { openImport, importClick, importChange } from './import.js';
 import { bookDetails } from '../books/details.js';
 import { SHELF_COUNT } from '../domain/shelves.js';
@@ -19,7 +18,7 @@ import { friendsView, friendView, friendCabinetView, friendsClick, friendsSubmit
 
 let ctx = null;
 export let L = null;                               // librairie ouverte (données)
-export const S = { admin: null, view: 'house', cabinetId: null, focus: null, reorder: null, q: '', filter: 'all', target: null, fcab: null, fq: '' };
+export const S = { view: 'house', cabinetId: null, focus: null, reorder: null, q: '', filter: 'all', target: null, fcab: null, fq: '' };
 
 // ---------- Réglages d'affichage (propres à cet appareil) ----------
 const VIEW_KEY = 'lib-view';
@@ -130,7 +129,7 @@ export function render() {
   $(tab)?.setAttribute('aria-current', 'page');
   const lm = $('#lm');
   if (S.view !== 'search') lm.innerHTML = '';
-  ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView, admin: adminView,
+  ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView,
     friends: () => friendsView({ reload: true }), friend: friendView, fcabinet: friendCabinetView })[S.view]();
   if (S.view !== 'cabinet' && S.view !== 'search') lm.scrollTop = 0;
 }
@@ -413,15 +412,10 @@ function openSettings() {
     <button type="button" class="btn alt wide" id="b-shareapp">${t('about.share')}</button>
     <a class="btn alt wide" href="about.html">${t('about.open')}</a>
     <a class="btn alt wide" href="${esc(ticketUrl())}" target="_blank" rel="noopener">${t('ticket.open')}</a>
+    <a class="btn alt wide" href="${esc(MESSAGES_URL)}" target="_blank" rel="noopener">${t('contact.admin')}</a>
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>
-    ${S.admin ? `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>` : ''}
     <button type="button" class="btn alt wide" id="b-logout">${t('home.logout')}</button></div>`);
   if (pushSupported()) pushState().then(showPushState);
-  // Administrateur ? (une seule vérification par session ; le bouton apparaît ensuite)
-  if (S.admin === null) {
-    S.admin = false;
-    repo.amIAdmin().then((yes) => { S.admin = yes; if (yes && $('#b-logout')) $('#b-logout').insertAdjacentHTML('beforebegin', `<button type="button" class="btn alt wide" id="b-admin">${t('admin.open')}</button>`); }, () => { S.admin = null; });
-  }
 }
 
 let stepN = 4;
@@ -652,7 +646,6 @@ async function onClick(e) {
   if (lpFired) { lpFired = false; e.preventDefault(); return; }
   const d = tg.dataset;
   if (scanClick(tg, e)) return;
-  if (adminClick(tg)) return;
   if (friendsClick(tg)) return;
   if (d.lend) return openLend(d.lend);
   if (d.read) {
@@ -689,7 +682,6 @@ async function onClick(e) {
   if (d.up || d.down) return moveCabinet(d.up || d.down, d.up ? -1 : 1);
   if (tg.id === 'b-import') return openImport();
   if (importClick(tg)) return;
-  if (tg.id === 'b-admin') { closeSheet(); return go('admin'); }
   if (d.go) { closeSheet(); return go(d.go); }
   if (tg.id === 'n-set') return openSettings();   // 0.11.1 : Paramètres = 4e onglet (le scan est au milieu)
   if (tg.id === 'b-more') { $('#b-blurb .txt')?.classList.remove('clamp'); tg.remove(); return; }
@@ -772,7 +764,6 @@ async function onSubmit(e) {
   const btn = f.querySelector('[type=submit]');
   if (scanSubmit(f)) return;
   if (friendsSubmit(f)) return;
-  if (adminSubmit(f)) return;
   if (f.id === 'f-add') {
     return busy(btn, async () => {
       try {
@@ -816,7 +807,7 @@ async function onSubmit(e) {
         const author = $('#m-author').value.trim();
         const isbn = $('#m-isbn').value || null;
         const book = await repo.saveBook({ isbn, title: $('#m-title').value, authors: author ? [author] : [], source: 'manual' });
-        // Saisi à la main après « introuvable » : signalé d'office, avec le titre tapé (pour la page admin).
+        // Saisi à la main après « introuvable » : signalé d'office, avec le titre tapé (pour l'admin du dashboard).
         if (isbn) repo.reportMissing(isbn, [book.title, author].filter(Boolean).join(' — ')).catch(() => {});
         closeSheet();
         await manualDone?.(book);

@@ -40,7 +40,7 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 
 - **ISBN** : 13 chiffres (le front convertit les ISBN-10). Facultatif pour un livre saisi à la main sans code-barres. Unique.
 - **cover_url** : doit commencer par `https://`. Construite par le front avec l'identifiant de couverture Open Library : `https://covers.openlibrary.org/b/id/<cover_i>-M.jpg`. Jamais à partir de l'ISBN.
-- **source** : `openlibrary`, `googlebooks` ou `manual`.
+- **source** : `bnf`, `openlibrary`, `googlebooks`, `web` (fiche vérifiée par l'admin depuis un site sans API, 0.19.0) ou `manual`.
 - **width_cm** : obligatoire, supérieur à 0 (la base accepte jusqu'à 10 000, 1 décimale). Le front et les fonctions `create_cabinet` / `set_shelf_count` imposent de 1 à 500 cm, 80 par défaut. **shelf_width_cm** (armoire) : de 1 à 500, 80 par défaut ; c'est la largeur des étagères ajoutées.
 - **thickness_cm** : vide = le front estime (pages × 0,006 cm, ou 2,5 cm). Rempli = valeur saisie à la main, prioritaire.
 - **shelf_id** vide = livre non rangé (prêté, en attente).
