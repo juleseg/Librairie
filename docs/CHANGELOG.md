@@ -3,7 +3,7 @@
 ## 0.20.0 — 21 décembre 2026 (rôle modérateur)
 
 - **Modérateurs** (demande de Jules) : un modérateur traite les livres introuvables dans le dashboard (voir les signalements et qui les a faits, valider une fiche trouvée, marquer traité), sans accès aux comptes, aux statistiques, aux annonces ni à la nomination des admins ou modérateurs. Les admins gardent tout et nomment les modérateurs.
-- Migration `20261221230000_moderators.sql` (NAS seulement) : `private.moderators`, `admin_my_role()`, `admin_set_moderator(p_user, p_on)`, `admin_moderators()` ; les 4 fonctions des introuvables acceptent les modérateurs (signatures inchangées). `/auth/admin-token` accepte les modérateurs et renvoie `role`. Test `db/tests/15_moderators.sql`. Contrat `contrats/librairie.md` du dashboard mis à jour (D-librairie-8 pour le dashboard).
+- Migration `20261221230000_moderators.sql` (NAS seulement) : `private.moderators`, `admin_my_role()`, `admin_set_moderator(p_user, p_on)`, `admin_moderators()` ; les 4 fonctions des introuvables acceptent les modérateurs (signatures inchangées). `/auth/admin-token` accepte les modérateurs et renvoie `role`. Test `db/tests/15_moderators.sql`. Contrat `contrats/librairie.md` du dashboard mis à jour (demandes A-librairie-2 et 3 pour le dashboard, PR 25).
 - Rien ne change dans l'appli (pas de nouveau cache).
 
 ## 0.19.0 — 21 décembre 2026 (admin dans le dashboard, journal, D-librairie-4 à 7)
