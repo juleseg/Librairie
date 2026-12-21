@@ -193,3 +193,9 @@ Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `frien
 - `public.push_subscriptions` : un abonnement par appareil (`endpoint` fourni par le navigateur, clés `p256dh` et `auth`, langue `fr`/`en`). RLS sans droits : seulement `save_push_subscription(endpoint, p256dh, auth, lang)` (l'appareil passe au compte connecté) et `delete_push_subscription(endpoint)` (seulement le sien).
 - Déclencheur `notifications_push` sur `public.notifications` : `pg_notify('librairie_push', id)` si le destinataire a au moins un appareil abonné. Le service de comptes écoute ce canal, compose le texte (FR/EN) et envoie ; réponses 404/410 : abonnement effacé.
 - Sur Neon (GitHub Pages) : rien n'écoute et `push_public_key()` renvoie null ; l'appli n'affiche pas l'option.
+
+## Réglages des amis (0.15.0, migration `20261221140000`)
+
+- `profiles.share_books` (vrai par défaut) : faux = `friend_shelves`, `friend_books` ne renvoient rien, `my_friends.books` vaut 0, `request_loan` répond `not_found`.
+- `profiles.allow_requests` (vrai par défaut) : faux = `request_loan` répond `requests_off` ; `my_friends.asks_ok` le dit à l'avance.
+- `set_friend_settings(p_share_books, p_allow_requests)` (null = inchangé) ; `my_profile()` renvoie aussi les deux réglages.
