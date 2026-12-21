@@ -55,6 +55,9 @@ if (env.IMPORT_FROM_NEON_URL) await importFromNeon(adminPool, env.IMPORT_FROM_NE
 // Connexion unique via le dashboard nuagepean : seulement si les deux fichiers du client sont posés.
 const oidc = { clientId: readOptional('nuage_oidc_client_id'), clientSecret: readOptional('nuage_oidc_client_secret') };
 const ssoOn = !!(oidc.clientId && oidc.clientSecret);
+// Clé Google Books du navigateur (fichier secrets/google_books_key, facultatif) : lue au démarrage.
+const GOOGLE_BOOKS_KEY = readOptional('google_books_key');
+console.log(`[auth] clé Google Books : ${GOOGLE_BOOKS_KEY ? 'présente' : 'absente (quota anonyme)'}`);
 console.log(`[auth] connexion via nuagepean : ${ssoOn ? 'activée' : 'désactivée (fichiers nuage_oidc_* absents)'}`);
 const auth = createAuth({
   pool: authPool, publicUrl: PUBLIC_URL, extraOrigins, secret: SECRET,
@@ -121,6 +124,8 @@ http.createServer((req, res) => {
   if (req.url === '/healthz') { res.writeHead(200).end('ok'); return; }
   // Le front demande s'il doit montrer « Se connecter avec nuagepean ».
   if (req.url === '/auth/sso-providers') { json(res, 200, { providers: ssoOn ? ['nuagepean'] : [] }); return; }
+  // Réglages publics du front (0.18.1) : clé de navigateur Google Books, restreinte chez Google à ce site.
+  if (req.url === '/auth/client-config') { json(res, 200, { google_books_key: GOOGLE_BOOKS_KEY || null }); return; }
   if (req.url === '/auth/admin-token' || req.url.startsWith('/auth/admin-token?')) {
     adminToken(req, res).catch((e) => { console.error(`[admin-token] erreur : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
     return;

@@ -51,6 +51,19 @@ sudo ls -l
 
 Puis redémarrer l'app (*Apps › librairie › Redémarrer*) : le journal de `auth` affiche `connexion via nuagepean : activée`. Sans ces fichiers, l'appli marche comme avant (pas de bouton). Pour couper : effacer les deux fichiers `nuage_oidc_*` et redémarrer.
 
+## Clé Google Books (0.18.1)
+
+Sans clé, Google Books répond « quota dépassé ». La clé est une **clé de navigateur** (elle part dans les requêtes du téléphone), donc restreinte chez Google : *Restrictions d'application* = sites web `https://librairie.nuagepean.fr/*` ; *Restrictions d'API* = Books API seulement. Elle n'est jamais dans Git : le serveur la lit dans `secrets/google_books_key` et la donne au front par `GET /auth/client-config`. Pose-la sans qu'elle s'affiche (shell du TrueNAS) :
+
+```sh
+cd /mnt/MainPool/apps/librairie/secrets
+stty -echo; printf 'clé Google Books (ne s affiche pas) : '; read -r GK; stty echo; echo
+printf '%s' "$GK" | sudo tee google_books_key >/dev/null; unset GK
+sudo chmod 600 google_books_key
+```
+
+Puis redémarrer l'app : le journal de `auth` affiche `clé Google Books : présente`. Pour couper : effacer le fichier et redémarrer.
+
 ## Installation
 
 1. Cloudflare : Zero Trust > Networks > Tunnels > « truenas » > *Public Hostname* > ajouter `librairie.nuagepean.fr` → `HTTP` `192.168.1.159:8480`.

@@ -3,7 +3,7 @@
 // Ordre : BnF (notice UNIMARC, zone 330 = résumé de l'éditeur, souvent fourni par Electre),
 // puis Open Library (description de l'œuvre), puis Google Books.
 import { getJson, getText } from './http.js';
-import * as config from '../config.js';
+import { googleKeyParam } from './gkey.js';
 import { isbn10 } from './bnf.js';
 
 const SRU = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=1&query=';
@@ -50,7 +50,7 @@ async function fromOpenLibrary(isbn) {
 }
 
 async function fromGoogle(isbn) {
-  const k = config.GOOGLE_BOOKS_KEY ? `&key=${encodeURIComponent(config.GOOGLE_BOOKS_KEY)}` : '';
+  const k = await googleKeyParam();
   const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1${k}`);
   const v = data?.items?.[0]?.volumeInfo;
   if (!v) return null;
