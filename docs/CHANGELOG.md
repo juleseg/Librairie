@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.18.1 — 21 décembre 2026 (clé Google Books)
+
+- **Google Books avec une clé** : le quota anonyme de Google est épuisé (« quota dépassé » au scan et dans les fiches). La clé vit sur le NAS (`secrets/google_books_key`, jamais dans Git) ; le front la lit une fois par `GET /auth/client-config` (module `js/books/gkey.js`), pour le scan et pour le résumé des fiches. Sans fichier, rien ne change. Procédure : `docs/TRUENAS.md` § Clé Google Books.
+- Cache de l'appli en `librairie-v19`.
+
 ## 0.18.0 — 21 décembre 2026 (livre introuvable retrouvé, A-librairie-1)
 
 - **Livre retrouvé** : quand l'admin valide dans le dashboard une fiche trouvée pour un ISBN signalé introuvable, le livre arrive tout seul dans « À ranger » de chaque compte qui l'avait signalé (sauf s'il l'avait déjà, saisi à la main par exemple), et chacun reçoit la notification « Bonne nouvelle : la fiche de « … » a été retrouvée » (aussi en Web Push). Une fiche saisie à la main est complétée (titre, auteurs, couverture, pages, catalogue) ; une fiche venue d'un catalogue n'est pas écrasée.
