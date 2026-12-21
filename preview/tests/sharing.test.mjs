@@ -27,4 +27,6 @@ test('librairie active : mémorisée, sinon personnelle, sinon première', () =>
   assert.equal(pickActive(libs, null).id, 'p');
   assert.equal(pickActive([{ id: 'x', isPersonal: false }], null).id, 'x');
   assert.equal(pickActive([], 'p'), null);
+  // Lieu partagé : jamais actif, même mémorisé.
+  assert.equal(pickActive([{ id: 'p', isPersonal: true }, { id: 's', sharedSpace: true }], 's').id, 'p');
 });
