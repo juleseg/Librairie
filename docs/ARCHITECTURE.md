@@ -28,6 +28,7 @@ Pages      e-mail + mdp   Data API   1. Open Library
 - **Front statique** : toute l'interface et toute la logique (épaisseur, placement, scan, langues).
 - **GitHub Pages** : sert les fichiers en HTTPS. Aucun code serveur.
 - **Neon Auth** : inscription et connexion par e-mail + mot de passe, vérification de l'e-mail par code. Délivre un JWT. Les comptes sont stockés dans la base (`neon_auth."user"`).
+- **Connexion unique (0.16.0, serveur)** : le dashboard nuagepean est un fournisseur OpenID Connect externe du Better Auth de la Librairie (Generic OAuth). Le Better Auth de la Librairie reste seul émetteur des jetons lus par PostgREST (D-039).
 - **Neon Data API** : API REST au-dessus de Postgres (compatible PostgREST). Vérifie le JWT, exécute la requête avec le rôle `authenticated` ; la RLS décide de ce qui est visible.
 - **Neon Postgres** : données, droits ligne par ligne (RLS). Mise en veille après 5 min sans requête, réveil automatique.
 - **Open Library** : première source pour les métadonnées et les couvertures, sans clé.

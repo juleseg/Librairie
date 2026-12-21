@@ -354,3 +354,7 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .imp-bar{height:10px;border-radius:999px;background:var(--l-line);overflow:hidden;margin:8px 0}
 .imp-bar i{display:block;height:100%;background:var(--l-acc);transition:width .2s}
 .lib label.btn{display:flex;align-items:center;justify-content:center;cursor:pointer}
+/* Connexion unique via le dashboard nuagepean (0.15.0) */
+.sso{margin-top:6px}
+button.sso-btn{font-size:1.1rem;padding:20px 16px;border-radius:16px}
+.sso-or{margin:4px 0 0;text-align:center;color:var(--muted);font-size:.9rem}

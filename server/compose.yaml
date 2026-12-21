@@ -5,6 +5,8 @@
 # coller ce fichier. Aucun mot de passe interne dans ce fichier : le service « secrets » les tire
 # au sort au premier démarrage et les garde dans /mnt/MainPool/apps/librairie/secrets.
 # Seul secret à saisir à la main (dans « Modifier ») : SMTP_PASS, mot de passe d'application Gmail.
+# Connexion via le dashboard nuagepean : fichiers nuage_oidc_client_id et nuage_oidc_client_secret
+# à poser à la main dans ce même dossier (docs/TRUENAS.md § Connexion unique) ; absents = désactivée.
 #
 #   secrets  crée les mots de passe internes s'ils n'existent pas
 #   source   copie le dépôt GitHub public (appli + migrations + service de comptes) à chaque démarrage
@@ -30,7 +32,7 @@ services:
         set -e
         umask 077
         cd /secrets
-        for f in pg_password authenticator_password auth_secret; do
+        for f in pg_password authenticator_password auth_secret dashboard_admin_secret; do
           [ -s "$$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$f"
         done
         printf 'postgres://authenticator:%s@db:5432/librairie' "$$(cat authenticator_password)" > pgrst_db_uri
