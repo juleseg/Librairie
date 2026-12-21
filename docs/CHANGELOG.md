@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.13.1 — 21 décembre 2026 (GitHub Pages renvoie vers le NAS)
+
+- L'ancienne adresse juleseg.github.io/Librairie/ renvoie vers https://librairie.nuagepean.fr (même page, `/preview/` compris), pour n'avoir qu'une seule base (D-038).
+- Le cache de l'appli passe en `librairie-v13` pour que les téléphones prennent la redirection.
+- Neon reste intact jusqu'au 28/12/2026, puis il est supprimé.
+
 ## 0.13.0 — 20 décembre 2026 (notifications sur le téléphone)
 
 - **Notifications sur le téléphone** (serveur TrueNAS seulement, pas sur GitHub Pages) : demandes d'ami, de prêt, de retour, prêts et annonces arrivent comme une vraie notification Android. Toucher la notification ouvre l'onglet Amis.

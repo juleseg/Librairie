@@ -199,6 +199,10 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Décision : tout sur le NAS (appli, comptes, base) derrière une seule adresse HTTPS, https://librairie.nuagepean.fr, publiée par le tunnel Cloudflare déjà utilisé pour Vocab ; Better Auth configuré comme Neon Auth pour garder `vendor/neon.js` et `neon-repo.js` tels quels ; schéma des comptes `neon_auth` conservé ; migrations appliquées au démarrage par le service de comptes ; dépôt recopié depuis GitHub à chaque démarrage.
 - Conséquence : le front choisit son backend selon l'adresse (GitHub Pages → Neon, sinon le serveur) ; les deux tournent en parallèle pendant l'essai, puis Neon est supprimé après une semaine.
 
+### D-038 — Fin de GitHub Pages + Neon
+- Décision (Jules, 21/12/2026, après réception des codes par e-mail depuis le NAS) : l'adresse GitHub Pages renvoie vers https://librairie.nuagepean.fr (même chemin, `/preview/` compris) ; le projet Neon est supprimé le 28/12/2026 si rien ne casse d'ici là.
+- Conséquence : plus de saisie possible dans Neon ; une seule base, celle du NAS. Le code Neon de `js/config.js` peut être retiré après la suppression.
+
 ## Propositions à valider
 
 Aucune en attente.
