@@ -576,5 +576,6 @@
   "share.bookOf": "Appartient à {name}",
   "note.shared_with_you": "{name} partage « {who} » avec toi : retrouve-le dans Ma maison.",
   "note.lent_your_book": "{name} a prêté ton livre « {book} » à {who}.",
+  "note.book_found": "Bonne nouvelle : la fiche de « {book} » a été retrouvée. S'il n'était pas déjà chez toi, il t'attend dans « À ranger ».",
   "err.empty_room": "Cette pièce n'a pas encore de meuble."
 }

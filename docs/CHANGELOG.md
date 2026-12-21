@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.18.0 — 21 décembre 2026 (livre introuvable retrouvé, A-librairie-1)
+
+- **Livre retrouvé** : quand l'admin valide dans le dashboard une fiche trouvée pour un ISBN signalé introuvable, le livre arrive tout seul dans « À ranger » de chaque compte qui l'avait signalé (sauf s'il l'avait déjà, saisi à la main par exemple), et chacun reçoit la notification « Bonne nouvelle : la fiche de « … » a été retrouvée » (aussi en Web Push). Une fiche saisie à la main est complétée (titre, auteurs, couverture, pages, catalogue) ; une fiche venue d'un catalogue n'est pas écrasée.
+- Migration `20261221200000_book_found.sql` (NAS seulement) : fonction `admin_book_found(p_isbn, p_title, p_authors, p_cover_url, p_pages, p_source)`, notification `book_found`. Test `db/tests/13_book_found.sql`. Contrat `contrats/librairie.md` du dashboard mis à jour.
+- Cache de l'appli en `librairie-v18`.
+
 ## 0.17.1 — 21 décembre 2026 (admin du dashboard, D-librairie-3)
 
 - Trois fonctions pour l'écran admin de la Librairie dans le dashboard nuagepean (rien ne change dans l'appli) : **`admin_missing_reporters(p_isbn)`** (« Qui l'a signalé ? » : compte, note, date, traité ou non), **`admin_announcements(p_limit)`** (« Annonces envoyées » : date, message, auteur, nombre de comptes, nombre de lectures) et **`admin_set_admin(p_user, p_on)`** (écran Admins : nommer ou retirer un administrateur ; impossible de se retirer soi-même ou de retirer le dernier).
