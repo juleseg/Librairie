@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.17.1 — 21 décembre 2026 (admin du dashboard, D-librairie-3)
+
+- Trois fonctions pour l'écran admin de la Librairie dans le dashboard nuagepean (rien ne change dans l'appli) : **`admin_missing_reporters(p_isbn)`** (« Qui l'a signalé ? » : compte, note, date, traité ou non), **`admin_announcements(p_limit)`** (« Annonces envoyées » : date, message, auteur, nombre de comptes, nombre de lectures) et **`admin_set_admin(p_user, p_on)`** (écran Admins : nommer ou retirer un administrateur ; impossible de se retirer soi-même ou de retirer le dernier).
+- Migration `20261221190000_admin_dashboard.sql` (serveur du NAS seulement, pas Neon), test `db/tests/12_admin_dashboard.sql`. Contrat `contrats/librairie.md` du dashboard mis à jour.
+
 ## 0.17.0 — 21 décembre 2026 (meuble partagé, demande de Biboune)
 
 - **Partager un meuble avec un ami** : réglages du meuble (« … ») › Partage › « Partager ce meuble », puis choisir l'ami. Option « Toute la pièce » pour partager tous les meubles d'une pièce d'un coup. L'ami est prévenu (notification « … partage « … » avec toi ») et voit le meuble tout de suite dans sa maison, dans une pièce du même nom marquée « partagé avec … ». Un petit pictogramme « deux personnes » signale le meuble partagé.
