@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.20.1 — 22 décembre 2026 (tri d'une étagère, ticket n°1)
+
+- **Valider sans remonter** : pendant le tri d'une étagère, « Annuler » et « Terminé » restent en bas de l'écran, à la place des onglets.
+- **Défilement pendant le tri** : un geste rapide fait défiler la page ; pour déplacer un livre, on le maintient un court instant (à la souris, rien ne change). La page défile seule quand le livre approche du haut ou du bas. Cause du blocage : `touch-action: none` sur toute la grille, et le bouton « Terminé » seulement en haut.
+- **Plus de tri perdu en silence** : quitter avec un ordre modifié (flèche, bouton Retour du téléphone, notification) demande « Enregistrer / Abandonner ».
+- Corrigé aussi : un tri abandonné restait en mémoire et pouvait s'appliquer au tri suivant, sur une autre étagère.
+- Cache de l'appli en `librairie-v21`. Rien ne change dans la base.
+
 ## 0.20.0 — 21 décembre 2026 (rôle modérateur)
 
 - **Modérateurs** (demande de Jules) : un modérateur traite les livres introuvables dans le dashboard (voir les signalements et qui les a faits, valider une fiche trouvée, marquer traité), sans accès aux comptes, aux statistiques, aux annonces ni à la nomination des admins ou modérateurs. Les admins gardent tout et nomment les modérateurs.

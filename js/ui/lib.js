@@ -87,7 +87,7 @@ export async function renderLib(c, lib, opts = {}) {
     // Ouverte depuis une notification du téléphone : directement dans Amis.
     const fromPush = new URLSearchParams(location.search).get('tab') === 'friends';
     if (fromPush) history.replaceState(history.state, '', location.pathname);
-    S.view = opts.view || (fromPush ? 'friends' : 'house'); S.target = null; S.reorder = null;
+    S.view = opts.view || (fromPush ? 'friends' : 'house'); S.target = null; stopReorder();
     refreshPush().catch(() => {});
   }
   mount();
@@ -105,6 +105,7 @@ function mount() {
       <button type="button" id="n-friends" data-go="friends">${PEOPLE}<span>${t('friends.tab')}</span><i class="dot" hidden></i></button>
       <button type="button" id="n-set">${ICON.gear}<span>${t('lib.tab.settings')}</span></button>
     </nav>
+    <div class="reoact" id="reoact" hidden><button type="button" class="btn alt" id="b-reocancel">${t('structure.cancel')}</button><button type="button" class="btn" id="b-done">${t('lib.done')}</button></div>
     <div class="veil" id="veil"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>
     <div class="toast" id="toast" role="status"><span></span><button type="button" id="t-undo">${t('lib.undo')}</button></div>
@@ -128,6 +129,7 @@ export function render() {
   const tab = { house: '#n-house', cabinet: '#n-house', scan: '#n-scan', search: '#n-search', friends: '#n-friends', friend: '#n-friends', fcabinet: '#n-friends' }[S.view];
   $(tab)?.setAttribute('aria-current', 'page');
   const lm = $('#lm');
+  $('#reoact').hidden = !(S.view === 'cabinet' && S.reorder);   // prend la place des onglets pendant le tri
   if (S.view !== 'search') lm.innerHTML = '';
   ({ house: houseView, cabinet: cabinetView, scan: () => scanView(), search: searchView,
     friends: () => friendsView({ reload: true }), friend: friendView, fcabinet: friendCabinetView })[S.view]();
@@ -136,9 +138,11 @@ export function render() {
 
 // Les vues « meuble » et les panneaux s'empilent dans l'historique : le bouton Retour du téléphone les ferme.
 export function go(view, extra = {}) {
+  if (reorderDirty()) return askReorder(() => go(view, extra));
+  stopReorder();
   const depth = { cabinet: 1, friend: 1, fcabinet: 2 };
   const deeper = (depth[view] || 0) > (depth[S.view] || 0);
-  Object.assign(S, { view, reorder: null }, extra);
+  Object.assign(S, { view }, extra);
   if (deeper) history.pushState({ lib: view }, '');
   if (view === 'search') $('#lm').innerHTML = '';
   render();
@@ -153,7 +157,11 @@ window.addEventListener('popstate', () => {
     if (['cabinet', 'friend', 'fcabinet'].includes(S.view)) history.pushState({ lib: S.view }, '');
     return;
   }
-  if (S.view === 'cabinet') { S.view = 'house'; S.reorder = null; render(); }
+  if (S.view === 'cabinet' && reorderDirty()) {   // ordre pas encore enregistré : on reste et on demande
+    history.pushState({ lib: 'cabinet' }, '');
+    return askReorder(leaveCabinet);
+  }
+  if (S.view === 'cabinet') { S.view = 'house'; stopReorder(); render(); }
   else if (S.view === 'fcabinet') { S.view = 'friend'; render(); }
   else if (S.view === 'friend') { S.view = 'friends'; render(); }
 });
@@ -223,14 +231,14 @@ function cabinetView() {
   const room = L.room(c.roomId);
   $('#lh').innerHTML = `<button type="button" class="ib" id="b-back" aria-label="${esc(t('lib.back'))}">${ICON.back}</button>
     <h1>${esc(c.name)}${roomsOn() && room ? `<span class="sub">${esc(room.name)}</span>` : ''}</h1>
-    <button type="button" class="ib" id="b-edit" aria-label="${esc(t('lib.editCabinet'))}">${ICON.more}</button>`;
+    ${S.reorder ? '' : `<button type="button" class="ib" id="b-edit" aria-label="${esc(t('lib.editCabinet'))}">${ICON.more}</button>`}`;
   let h = '<div class="wall">';
   for (const s of c.shelves) {
     const list = L.onShelf(s.id);
     let inner;
     if (S.reorder === s.id) {
-      inner = `<div class="reobar"><span class="hint">${t('lib.reorder.help')}</span><button type="button" class="btn" id="b-done">${t('lib.done')}</button></div>
-        <div class="reo" id="reo" data-shelf="${s.id}">${reoItems(list)}</div>`;
+      inner = `<div class="reobar"><span class="hint">${t('lib.reorder.help')}</span></div>
+        <div class="reo" id="reo" data-shelf="${s.id}">${reoItems(order ? order.map((id) => L.item(id)).filter(Boolean) : list)}</div>`;
     } else if (!list.length) {
       inner = `<button type="button" class="emptyshelf" data-fill="${s.id}">${t('lib.emptyShelf')}</button>`;
     } else if (prefs.mode === 'spine') {
@@ -241,9 +249,9 @@ function cabinetView() {
     const cap = prefs.captions && prefs.mode === 'cover' && list.length && S.reorder !== s.id ? '<div class="cap"></div>' : '';
     // Étagère qui a déjà des livres : petit « + » pour en ranger d'autres (demande de Biboune, 0.14.0).
     const more = list.length && S.reorder !== s.id ? `<button type="button" class="addbk" data-fill="${s.id}" aria-label="${esc(t('lib.addHere', { n: s.number }))}">+</button>` : '';
-    h += `<section class="shelf" aria-label="${esc(t('shelf.name', { n: s.number }))}"><span class="num">${s.number}</span>${more}${inner}<div class="plank"></div>${cap}</section>`;
+    h += `<section class="shelf" data-shelf="${s.id}" aria-label="${esc(t('shelf.name', { n: s.number }))}"><span class="num">${s.number}</span>${more}${inner}<div class="plank"></div>${cap}</section>`;
   }
-  $('#lm').innerHTML = `${h}</div><p class="hint center">${t('lib.reorder.tip')}</p>`;
+  $('#lm').innerHTML = `${h}</div>${S.reorder ? '' : `<p class="hint center">${t('lib.reorder.tip')}</p>`}`;
   document.querySelectorAll('.flow').forEach((f) => {
     f.addEventListener('scroll', () => requestAnimationFrame(() => flow(f)), { passive: true });
     flow(f);
@@ -685,7 +693,7 @@ async function onClick(e) {
   if (d.go) { closeSheet(); return go(d.go); }
   if (tg.id === 'n-set') return openSettings();   // 0.11.1 : Paramètres = 4e onglet (le scan est au milieu)
   if (tg.id === 'b-more') { $('#b-blurb .txt')?.classList.remove('clamp'); tg.remove(); return; }
-  if (tg.id === 'b-back') { if (history.state?.lib === 'cabinet') history.back(); else go('house'); return; }
+  if (tg.id === 'b-back') return reorderDirty() ? askReorder(leaveCabinet) : leaveCabinet();
   if (tg.id === 'veil') return closeSheet();
   if (tg.id === 'b-edit') return openEditCabinet(S.cabinetId);
   if (tg.id === 'b-add') return openAddCabinet();
@@ -701,7 +709,10 @@ async function onClick(e) {
   if (tg.id === 'b-push') return togglePush(tg);
   if (tg.id === 'b-install') { if (await promptInstall()) toast(t('install.done')); return; }
   if (tg.id === 'b-logout') { closeSheet(); return logout(); }
-  if (tg.id === 'b-done') return finishReorder();
+  if (tg.id === 'b-done') return busy(tg, finishReorder);
+  if (tg.id === 'b-reocancel') return cancelReorder();
+  if (tg.id === 'b-reosave') return busy(tg, async () => { closeSheet(); if (await finishReorder()) afterReorder?.(); });
+  if (tg.id === 'b-reodrop') { closeSheet(); cancelReorder(); return afterReorder?.(); }
   if (d.cabinet) return go('cabinet', { cabinetId: d.cabinet, focus: null });
   if (d.open) return openBook(d.open);
   if (d.askdel) return openBook(d.askdel, true);
@@ -729,7 +740,7 @@ async function onClick(e) {
     });
   }
   if (d.pick) return pickCb?.(d.pick);
-  if (d.fill) { S.target = d.fill; return go('scan'); }
+  if (d.fill) return go('scan', { target: d.fill });
   if (d.mode) { prefs.mode = d.mode; savePrefs(); openSettings(); return render(); }
   if (d.sw) { prefs[d.sw] = d.sw === 'rooms' ? !roomsOn() : !prefs[d.sw]; savePrefs(); openSettings(); return render(); }
   if (d.f) { S.filter = d.f; return searchView(); }
@@ -843,57 +854,129 @@ function onDown(e) {
     t: setTimeout(() => {
       const it = L.item(bk.dataset.copy);
       if (!it) return;
-      S.reorder = it.shelfId; lpFired = true;
+      stopReorder(); S.reorder = it.shelfId; lpFired = true;
       try { navigator.vibrate?.(30); } catch { /* facultatif */ }
       render();
+      $('#reo')?.closest('.shelf').scrollIntoView({ block: 'start' });
     }, 520),
   };
 }
 document.addEventListener('pointermove', (e) => {
   if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) { clearTimeout(lp.t); lp = null; }
+  if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) dropHold();   // le doigt fait défiler
   if (drag) dragMove(e);
 }, { passive: true });
 document.addEventListener('pointerup', () => {
   clearTimeout(lp?.t); lp = null; setTimeout(() => { lpFired = false; }, 60);
+  dropHold();
   if (drag) dragEnd();
 });
-document.addEventListener('pointercancel', () => { clearTimeout(lp?.t); lp = null; if (drag) dragEnd(); });
+document.addEventListener('pointercancel', () => { clearTimeout(lp?.t); lp = null; dropHold(); if (drag) dragEnd(); });
 
 // Glisser pour réordonner (ordre local, enregistré au bouton « Terminé »).
-let drag = null;
-let order = null;
+// Au doigt, un livre se prend en le maintenant un court instant : un geste rapide fait défiler la page.
+// À la souris, il se prend tout de suite (la molette fait défiler).
+const HOLD_MS = 200;
+const EDGE = 90;         // distance du bord (px) où la page défile seule pendant un déplacement
+let hold = null;         // doigt posé sur un livre, pas encore pris
+let drag = null;         // { id, x, y, raf } : livre en cours de déplacement
+let order = null;        // ordre affiché (copyId de gauche à droite), null tant que rien n'a bougé
+let afterReorder = null; // suite prévue après la question « Enregistrer / Abandonner »
+
+function dropHold() { clearTimeout(hold?.t); hold = null; }
 function dragStart(e, reo) {
   const item = e.target.closest('.ri');
-  if (!item) return;
-  if (!order) order = L.onShelf(reo.dataset.shelf).map((i) => i.copyId);
-  drag = item.dataset.rid;
+  if (!item || drag || !e.isPrimary || e.button > 0) return;
+  dropHold();
+  if (e.pointerType !== 'touch') return dragBegin(e, reo, item);
+  hold = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+    hold = null;
+    if (!item.isConnected) return;
+    dragBegin(e, reo, item);
+    try { navigator.vibrate?.(15); } catch { /* facultatif */ }
+  }, HOLD_MS) };
+}
+function dragBegin(e, reo, item) {
+  drag = { id: item.dataset.rid, x: e.clientX, y: e.clientY };
   try { reo.setPointerCapture(e.pointerId); } catch { /* facultatif */ }
   item.classList.add('drag');
+  drag.raf = requestAnimationFrame(autoScroll);
 }
 function dragMove(e) {
+  drag.x = e.clientX; drag.y = e.clientY;
+  dragOver();
+}
+// Zone visible de la liste : sous l'en-tête, au-dessus de la barre « Annuler / Terminé ».
+const dragZone = () => ({ top: $('#lm').getBoundingClientRect().top, bottom: $('#reoact').getBoundingClientRect().top });
+// Met le livre à la place de celui qui est sous le doigt.
+function dragOver() {
   const reo = $('#reo');
   if (!reo) return;
-  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.ri');
-  if (!over || over.dataset.rid === drag) return;
-  const from = order.indexOf(drag);
-  const to = order.indexOf(over.dataset.rid);
-  order.splice(from, 1);
-  order.splice(to, 0, drag);
-  reo.innerHTML = reoItems(order.map((id) => L.item(id)));
-  reo.querySelector(`[data-rid="${CSS.escape(drag)}"]`)?.classList.add('drag');
+  const z = dragZone();
+  const y = Math.max(z.top + 4, Math.min(z.bottom - 4, drag.y));
+  const over = document.elementFromPoint(drag.x, y)?.closest('.ri');
+  if (!over || over.dataset.rid === drag.id) return;
+  const el = reo.querySelector(`[data-rid="${CSS.escape(drag.id)}"]`);
+  if (!el) return;
+  // On déplace l'élément sans redessiner la grille : le geste tactile en cours reste attaché au livre.
+  const after = el.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+  reo.insertBefore(el, after ? over.nextSibling : over);
+  order = [...reo.children].map((x) => x.dataset.rid);
+}
+// Livre tenu près du haut ou du bas : la page défile seule, plus vite près du bord.
+function autoScroll() {
+  if (!drag) return;
+  const lm = $('#lm');
+  if (!lm || !$('#reo')) { drag = null; return; }
+  const z = dragZone();
+  const up = z.top + EDGE - drag.y;
+  const down = drag.y - (z.bottom - EDGE);
+  const over = Math.max(up, down);
+  if (over > 0) {
+    const before = lm.scrollTop;
+    lm.scrollTop += Math.sign(up > 0 ? -1 : 1) * Math.ceil(Math.min(over, EDGE) / EDGE * 12);
+    if (lm.scrollTop !== before) dragOver();
+  }
+  drag.raf = requestAnimationFrame(autoScroll);
 }
 function dragEnd() {
+  cancelAnimationFrame(drag?.raf);
   drag = null;
   document.querySelectorAll('.ri.drag').forEach((x) => x.classList.remove('drag'));
 }
+// Pendant un déplacement, le doigt ne doit pas faire défiler la page (non passif : preventDefault).
+document.addEventListener('touchmove', (e) => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+
+function stopReorder() { dropHold(); dragEnd(); S.reorder = null; order = null; }
+// Vrai si l'ordre affiché n'est pas celui qui est enregistré.
+function reorderDirty() {
+  return !!(S.reorder && order && L && order.join() !== L.onShelf(S.reorder).map((i) => i.copyId).join());
+}
+// Redessine le meuble hors du mode tri, en restant sur l'étagère triée.
+function leaveReorder(shelfId) {
+  stopReorder();
+  render();
+  document.querySelector(`.shelf[data-shelf="${CSS.escape(shelfId)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+function cancelReorder() { leaveReorder(S.reorder); }
+// Renvoie false si l'enregistrement a échoué (le message est affiché).
 async function finishReorder() {
   const shelfId = S.reorder;
+  if (!shelfId) return true;
   const ids = order;
-  order = null;
-  S.reorder = null;
+  let ok = true;
   if (ids) {
-    try { await L.reorder(shelfId, ids); } catch (err) { toastError(err); await L.load().catch(() => {}); }
+    try { await L.reorder(shelfId, ids); } catch (err) { ok = false; toastError(err); await L.load().catch(() => {}); }
   }
-  render();
+  leaveReorder(shelfId);
+  return ok;
 }
-
+function leaveCabinet() { if (history.state?.lib === 'cabinet') history.back(); else go('house'); }
+// Sortie avec un ordre modifié : on demande au lieu de le perdre. next : ce qui était demandé.
+function askReorder(next) {
+  afterReorder = next;
+  openSheet(`<h2>${esc(t('lib.reorder.leave'))}</h2><p>${esc(t('lib.reorder.leaveHelp'))}</p>
+    <div class="row2"><button type="button" class="btn" id="b-reosave">${t('structure.save')}</button><button type="button" class="btn alt" id="b-reodrop">${t('lib.reorder.drop')}</button></div>`);
+}
+// Page fermée ou rechargée pendant un tri modifié : le navigateur demande confirmation.
+window.addEventListener('beforeunload', (e) => { if (reorderDirty()) e.preventDefault(); });
