@@ -161,10 +161,16 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .flat{display:flex;overflow-x:auto;gap:2px;padding:10px 16px 0 30px;align-items:flex-end;height:182px;scrollbar-width:none}
 .lib .emptyshelf{height:182px;width:100%;display:grid;place-items:center;color:var(--l-mute);font-size:14px}
 .focus .fr,.lib .spine.focus{outline:4px solid var(--l-acc);outline-offset:3px}
-.reo{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;padding:12px 16px;touch-action:none;user-select:none;-webkit-user-select:none}
+.reo{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;padding:12px 16px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.reo img{-webkit-user-drag:none;pointer-events:none}
 .ri{aspect-ratio:2/3;border-radius:4px;transition:transform .12s}
 .ri.drag{transform:scale(1.12);box-shadow:0 10px 24px rgb(0 0 0/.35);z-index:2;position:relative}
 .reobar{display:flex;align-items:center;gap:10px;padding:22px 16px 0 30px}.reobar .hint{flex:1}
+/* « Annuler / Terminé » : toujours visibles pendant le tri, à la place des onglets */
+.reoact{position:absolute;left:0;right:0;bottom:0;z-index:11;display:flex;gap:10px;align-items:center;height:calc(76px + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);background:var(--l-card);border-top:1px solid var(--l-line)}
+.lib:has(.reoact:not([hidden])) .ln{visibility:hidden}
+.reoact[hidden]{display:none}.reoact .btn{flex:1}
+.lib:has(.reoact:not([hidden])) .lm{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 /* maison */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:4px 16px 16px}
 .lib .card{background:var(--l-card);border-radius:18px;padding:12px;text-align:left;box-shadow:0 1px 0 var(--l-line),0 4px 14px rgb(0 0 0/.05);display:flex;flex-direction:column;gap:8px}
