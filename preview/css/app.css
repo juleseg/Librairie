@@ -353,3 +353,8 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 .sso{margin-top:6px}
 button.sso-btn{font-size:1.1rem;padding:20px 16px;border-radius:16px}
 .sso-or{margin:4px 0 0;text-align:center;color:var(--muted);font-size:.9rem}
+/* Écran « Installe l'appli » sur téléphone (0.21.0) */
+.gate{text-align:center}
+.gate img{border-radius:20px;margin-bottom:12px}
+.gate .steps{text-align:left;margin:0 0 20px;padding-left:1.4em;display:flex;flex-direction:column;gap:10px}
+.gate .hint{margin-top:14px}

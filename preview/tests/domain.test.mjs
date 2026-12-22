@@ -1,4 +1,5 @@
 // Tests simples de la logique métier. Lancer : node --test preview/tests/domain.test.mjs
+import { mobilePlatform, mustInstall, isSsoReturn } from '../js/domain/install.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShelfCount, blockingShelves, isContinuous, SHELF_COUNT } from '../js/domain/shelves.js';
@@ -48,4 +49,26 @@ test('numérotation continue', () => {
   assert.equal(isContinuous([]), true);
   assert.equal(isContinuous([1, 3]), false);
   assert.equal(isContinuous([2, 3]), false);
+});
+
+test('installation : téléphones et tablettes reconnus, ordinateurs non', () => {
+  assert.equal(mobilePlatform({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140 Mobile' }), 'android');
+  assert.equal(mobilePlatform({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari' }), 'ios');
+  assert.equal(mobilePlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari', maxTouchPoints: 5 }), 'ios');
+  assert.equal(mobilePlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari', maxTouchPoints: 0 }), null);
+  assert.equal(mobilePlatform({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140', maxTouchPoints: 10 }), null);
+});
+
+test('installation : demandée seulement dans un navigateur de téléphone', () => {
+  assert.equal(mustInstall({ platform: 'android', standalone: false, ssoReturn: false }), true);
+  assert.equal(mustInstall({ platform: 'ios', standalone: true, ssoReturn: false }), false);
+  assert.equal(mustInstall({ platform: 'ios', standalone: false, ssoReturn: true }), false);
+  assert.equal(mustInstall({ platform: null, standalone: false, ssoReturn: false }), false);
+});
+
+test('installation : retour de connexion nuagepean reconnu, réussi ou refusé', () => {
+  assert.equal(isSsoReturn('?nuage=1'), true);
+  assert.equal(isSsoReturn('?error=email_not_verified'), true);
+  assert.equal(isSsoReturn('?invite=abc'), false);
+  assert.equal(isSsoReturn(''), false);
 });

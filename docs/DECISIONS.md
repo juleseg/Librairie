@@ -208,6 +208,11 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Tickets : « Signaler un bug / proposer une idée » ouvre la page de ticket du dashboard ; la Librairie n'en stocke aucun.
 - Admin centralisée : route `POST /auth/admin-token` (secret partagé `dashboard_admin_secret`) qui délivre au dashboard un jeton de 5 minutes au nom d'un compte de `private.admins`. L'écran Administration de l'appli reste jusqu'à l'étape 2.
 
+### D-040 — Sur téléphone, l'appli installée obligatoire
+- Décision (Jules, 22/12/2026, pour toutes ses applis) : dans un navigateur de téléphone ou de tablette, la Librairie affiche seulement comment l'installer. Sur ordinateur, le site reste ouvert à tous.
+- Exceptions : le retour de connexion nuagepean, qui peut arriver hors de la fenêtre de l'appli, et `about.html`, la page qu'on partage pour présenter l'appli.
+- Conséquence : un iPhone ne partage pas le stockage de Safari avec l'appli installée ; on s'y connecte donc une première fois après l'installation.
+
 ## Propositions à valider
 
 Aucune en attente.
