@@ -1,6 +1,7 @@
 // Connexion unique via le dashboard nuagepean (0.15.0) et lien vers les tickets du dashboard.
 // Serveur TrueNAS seulement : le service de comptes dit s'il a un client déclaré (GET /auth/sso-providers).
 import { AUTH_URL, ON_SERVER } from './config.js';
+import { SSO_RETURN, isSsoReturn } from './domain/install.js';
 
 export const NUAGE = 'nuagepean';
 const DASHBOARD = 'https://dashboard.nuagepean.fr';
@@ -31,11 +32,25 @@ export async function startSso() {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ provider: NUAGE, callbackURL: homeUrl(), errorCallbackURL: homeUrl(), disableRedirect: true }),
+    body: JSON.stringify({ provider: NUAGE, callbackURL: `${homeUrl()}?${SSO_RETURN}=1`, errorCallbackURL: homeUrl(), disableRedirect: true }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body?.url) throw Object.assign(new Error('sso'), { code: res.status === 0 ? 'network' : 'unknown' });
   location.assign(body.url);
+}
+
+// Retour du dashboard : à lire avant takeSsoError. Retenu le temps de l'onglet, pour qu'un rechargement ne bloque pas.
+export function takeSsoReturn() {
+  const KEY = 'ssoReturn';
+  if (isSsoReturn(location.search)) {
+    try { sessionStorage.setItem(KEY, '1'); } catch { /* stockage indisponible */ }
+    const q = new URLSearchParams(location.search);
+    q.delete(SSO_RETURN);
+    const rest = q.toString();
+    history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+    return true;
+  }
+  try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; }
 }
 
 // Erreur de retour du dashboard dans l'adresse : renvoie la clé de traduction et nettoie l'adresse.

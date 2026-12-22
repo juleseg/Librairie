@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.21.0 — 22 décembre 2026 (appli installée sur téléphone, D-librairie-10)
+
+- **Sur téléphone et tablette, l'appli installée seulement** (demande de Jules, pour toutes ses applis ; D-040) : dans un navigateur, un écran « Installe l'appli Librairie » remplace l'appli, avec le bouton d'installation quand Chrome le propose, sinon les étapes (Chrome Android, Safari iPhone et iPad). Rien ne change sur ordinateur ni dans l'appli installée.
+- Restent ouverts dans un navigateur de téléphone : le retour de connexion nuagepean (`?nuage=1`, ou `?error=…` en cas de refus) et la page « À propos ».
+- Lien d'invitation ouvert dans le navigateur : l'écran le dit, et l'invitation se retrouve sur l'accueil de l'appli (elle est liée à l'adresse e-mail).
+- `js/domain/install.js`, `js/ui/install.js`, 3 tests. Cache de l'appli en `librairie-v22`. Rien ne change dans la base ni sur le serveur.
+
 ## 0.20.1 — 22 décembre 2026 (tri d'une étagère, ticket n°1)
 
 - **Valider sans remonter** : pendant le tri d'une étagère, « Annuler » et « Terminé » restent en bas de l'écran, à la place des onglets.

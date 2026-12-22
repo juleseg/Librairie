@@ -2,7 +2,10 @@
 // Chrome (Android, ordinateur) envoie « beforeinstallprompt » quand l'installation est possible ;
 // on garde l'événement pour l'ouvrir au clic. iPhone : pas d'événement, seulement une consigne.
 
+import { mobilePlatform } from './domain/install.js';
+
 let deferred = null;
+let installed = false;
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -16,19 +19,22 @@ export function initPwa() {
     deferred = e;
     notify();
   });
-  window.addEventListener('appinstalled', () => { deferred = null; notify(); });
+  window.addEventListener('appinstalled', () => { deferred = null; installed = true; notify(); });
 }
 
 export const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  window.navigator.standalone === true
+  || ['standalone', 'fullscreen', 'minimal-ui'].some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches);
 
-const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone();
+export const platform = () => mobilePlatform(navigator);
+export const canPrompt = () => !!deferred;       // Chrome propose l'installation
+export const isInstalled = () => installed;      // installée depuis cette page
 
 // 'prompt' : bouton Installer ; 'ios' : consigne iPhone ; null : rien à afficher.
 export function installMode() {
   if (isStandalone()) return null;
   if (deferred) return 'prompt';
-  if (isIos()) return 'ios';
+  if (platform() === 'ios') return 'ios';
   return null;
 }
 

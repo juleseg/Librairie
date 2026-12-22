@@ -5,11 +5,13 @@ import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } fr
 import { renderLib } from './ui/lib.js';
 import { renderShare } from './ui/share.js';
 import { renderInvite } from './ui/invite.js';
-import { initPwa } from './pwa.js';
+import { renderInstall } from './ui/install.js';
+import { initPwa, isStandalone, platform } from './pwa.js';
+import { mustInstall } from './domain/install.js';
 import { parseInviteToken, pickActive } from './domain/sharing.js';
-import { takeSsoError } from './sso.js';
+import { takeSsoError, takeSsoReturn } from './sso.js';
 
-const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset };
+const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset, install: renderInstall };
 let current = { name: 'login', data: {} };
 
 // Librairie active (étape 8) et invitation en attente (lien ouvert avant la connexion).
@@ -95,6 +97,7 @@ async function start() {
     store.set(INVITE, token);
     history.replaceState(null, '', location.pathname + location.hash);
   }
+  const ssoReturn = takeSsoReturn();
   // Retour du dashboard nuagepean en échec : ?error=… dans l'adresse.
   const ssoError = takeSsoError();
   await setLang(detectLang());
@@ -104,6 +107,11 @@ async function start() {
   sel.onchange = async () => { await setLang(sel.value, { remember: true }); rerender(); };
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
+  // Téléphone ou tablette : l'appli installée seulement (D-040).
+  if (mustInstall({ platform: platform(), standalone: isStandalone(), ssoReturn })) {
+    ctx.go('install', { invited: !!store.get(INVITE) });
+    return;
+  }
   if (await repo.hasSession()) await showHome();
   else ctx.go('login', ssoError ? { ssoError } : {});
 }
