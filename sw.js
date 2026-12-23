@@ -2,7 +2,7 @@
 // Stratégie « réseau d'abord » : une mise à jour poussée sur GitHub est vue tout de suite ;
 // le cache ne sert qu'en secours, hors ligne. Les appels aux comptes, aux données (Neon ou /auth et
 // /rest du serveur) et aux catalogues ne passent jamais par le cache.
-const CACHE = 'librairie-v24';
+const CACHE = 'librairie-v25';
 // Réseau trop lent (« lie-fi ») : au-delà de ce délai, on sert la copie en cache si elle existe (D-035).
 const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [

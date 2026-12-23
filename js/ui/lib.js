@@ -7,6 +7,7 @@ import { app, esc } from './dom.js';
 import { cover, spineStyle, colorFor, hash, setCoverLookup } from './cover.js';
 import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
+import { isbn13to10, isbnQuery, isbnSearchText } from '../books/isbn.js';
 import { installMode, promptInstall } from '../pwa.js';
 import { ticketUrl, MESSAGES_URL } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
@@ -304,9 +305,9 @@ function searchView() {
   const filters = [['all', t('lib.filter.all')], ['later', t('lib.later')], ...L.cabinets().map((c) => [c.id, c.name])];
   if (!filters.some(([k]) => k === S.filter)) S.filter = 'all';
   $('#tabs').innerHTML = filters.map(([k, l]) => `<button type="button" data-f="${esc(k)}" aria-pressed="${S.filter === k}">${esc(l)}</button>`).join('');
-  const q = normalize(S.q);
+  const q = normalize(isbnQuery(S.q));
   const inCab = (it, cid) => L.place(it.shelfId)?.cabinet.id === cid;
-  const list = L.items.filter((it) => (!q || normalize(`${it.book.title} ${authorsText(it.book)} ${it.book.isbn ?? ''}`).includes(q))
+  const list = L.items.filter((it) => (!q || normalize(`${it.book.title} ${authorsText(it.book)} ${isbnSearchText(it.book.isbn)}`).includes(q))
     && (S.filter === 'all' || (S.filter === 'later' ? !L.place(it.shelfId) : inCab(it, S.filter))));
   const groups = new Map();
   for (const it of list) {
@@ -357,7 +358,7 @@ export function openBook(copyId, confirmDel = false) {
   if (!it) return closeSheet();
   const b = it.book;
   const p = L.place(it.shelfId);
-  const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
+  const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}${isbn13to10(b.isbn) ? ` (${isbn13to10(b.isbn)})` : ''}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div><div class="meta" id="b-pub"></div></div></div>
     <div class="blurb" id="b-blurb" data-book="${esc(b.id)}">${b.isbn && !b.detailsAt ? `<p class="hint"><span class="spin" aria-hidden="true"></span>${t('lib.blurb.loading')}</p>` : ''}</div>
     ${b.isbn ? '' : `<p class="hint">${t('book.noIsbn')}</p>`}
@@ -409,7 +410,7 @@ function openEditBook(copyId) {
   const b = it.book;
   const v = (x) => esc(x ?? '');
   openSheet(`<h2>${t('book.edit')}</h2><p class="hint">${t('book.edit.help')}</p><form id="f-book" data-copy="${it.copyId}" novalidate>
-    ${b.isbn ? `<p class="hint">ISBN ${esc(b.isbn)}</p>` : `<label class="fld">${t('scan.field.isbn')}<input id="k-isbn" inputmode="numeric" maxlength="20" autocomplete="off"></label>`}
+    ${b.isbn ? `<p class="hint">ISBN ${esc(b.isbn)}</p>` : `<label class="fld">${t('scan.field.isbn')}<input id="k-isbn" autocapitalize="characters" maxlength="20" autocomplete="off"></label>`}
     <label class="fld">${t('scan.field.title')}<input id="k-title" maxlength="500" autocomplete="off" value="${v(b.title)}"></label>
     <label class="fld">${t('book.authors')}<input id="k-authors" maxlength="1000" autocomplete="off" value="${v((b.authors || []).join(', '))}"></label>
     <label class="fld">${t('book.publisher')}<input id="k-publisher" maxlength="200" autocomplete="off" value="${v(b.publisher)}"></label>

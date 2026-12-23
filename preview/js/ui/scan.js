@@ -7,34 +7,50 @@ import { esc } from './dom.js';
 import { cover } from './cover.js';
 import { normalizeIsbn } from '../books/isbn.js';
 import { lookupBook } from '../books/lookup.js';
-import { startLiveScan, readIsbnFromPhoto } from '../scan/scanner.js';
+import { startLiveScan, readIsbnFromPhoto, visibleRect } from '../scan/scanner.js';
 import { L, S, render, mini, where, shelfPath, authorsText, errText, openPicker, openManual, closeSheet, toast, toastError } from './lib.js';
 
-let live = null;          // { stop } quand la caméra tourne
+let live = null;          // { stop, controls } quand la caméra tourne
+let torch = false;        // flash allumé : gardé si l'écran est redessiné, éteint en quittant l'onglet
+let locked = false;       // mise au point verrouillée : gardée jusqu'à la fermeture de l'appli
 let starting = false;
 let camError = null;      // code d'erreur de la caméra
 let actx = null;          // son des scans
 let result = null;        // { kind: 'own' | 'added' | 'searching' | 'notfound' | 'error', copyId, isbn, code }
 const $ = (s) => document.querySelector(s);
 
-export function stopScan() {
+function stopLive() {
   live?.stop();
   live = null;
 }
 
+export function stopScan() {
+  stopLive();
+  torch = false;
+}
+
+const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></svg>';
+const FOCUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
 export function scanView() {
-  stopScan();   // la vue est redessinée : la caméra repart sur la nouvelle balise vidéo
+  stopLive();   // la vue est redessinée : la caméra repart sur la nouvelle balise vidéo
   $('#lh').innerHTML = `<h1>${t('lib.tab.scan')}</h1>`;
   const target = S.target && L.place(S.target)
     ? `<button type="button" class="chip on" id="b-target"><span>${esc(t('lib.target.on', { place: shelfPath(S.target) }))}</span><span class="x" aria-label="${esc(t('lib.target.stop'))}">✕</span></button>`
     : `<button type="button" class="chip" id="b-target"><span>${t('lib.target.off')}</span></button>`;
   $('#lm').innerHTML = `<div class="cam" id="cam"><video id="video" playsinline muted></video><div class="frm" aria-hidden="true"></div><div class="flash" id="flash"></div>
-      <p class="camerr" id="camerr" ${camError ? '' : 'hidden'}>${camError ? esc(errText(camError)) : ''}</p></div>
+      <p class="camerr" id="camerr" ${camError ? '' : 'hidden'}>${camError ? esc(errText(camError)) : ''}</p>
+      <div class="focusring" id="focusring" aria-hidden="true"></div><div class="camtools" id="camtools"></div></div>
+    <p class="hint camhint" id="camhint" hidden>${t('scan.tapFocus')}</p>
     <div id="res">${resultCard()}</div>
     ${target}
-    <form class="isbn" id="f-isbn" novalidate><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="${esc(t('lib.isbn.ph'))}" aria-label="${esc(t('lib.isbn.ph'))}"><button type="submit" class="btn alt">OK</button></form>
+    <form class="isbn" id="f-isbn" novalidate><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="${esc(t('lib.isbn.ph'))}" aria-label="${esc(t('lib.isbn.ph'))}"><button type="button" class="btn alt" id="b-isbnx" aria-label="${esc(t('scan.addX'))}" hidden>X</button><button type="submit" class="btn alt">OK</button></form>
     <div class="links"><label class="lnk">${t('lib.photo')}<input type="file" id="photo" accept="image/*" capture="environment" hidden></label></div>`;
   $('#photo').addEventListener('change', onPhoto);
+  $('#cam').addEventListener('click', onCamTap);
+  // Le clavier à chiffres n'a pas de X : on le propose quand il ne manque que lui (ISBN-10 en …X).
+  $('#isbn').addEventListener('input', (e) => { $('#b-isbnx').hidden = !normalizeIsbn(`${e.target.value}X`); });
   startCamera();
 }
 
@@ -53,15 +69,72 @@ async function startCamera() {
     if (S.view !== 'scan' || !$('#video')) stopScan();
     camError = null;
     $('#camerr')?.setAttribute('hidden', '');
+    if (live && $('#video') === video) await startControls(live);
   } catch (e) {
     showCamError(e.code || 'camera_unavailable');
   } finally { starting = false; }
+  // L'écran a été redessiné pendant le démarrage : la caméra repart sur la nouvelle balise vidéo.
+  if (S.view === 'scan' && $('#video') && $('#video') !== video) { stopLive(); startCamera(); }
 }
+
+// Flash et mise au point : boutons affichés seulement si cet appareil les permet.
+// Certains téléphones ne l'annoncent qu'un instant après l'ouverture de la caméra.
+async function startControls(cam) {
+  const restore = async () => {
+    const can = cam.controls.can();
+    try {
+      if (torch && can.torch) await cam.controls.setTorch(true);
+      if (locked && can.focus) await cam.controls.setLock(true);
+    } catch (e) { torch = false; locked = false; console.warn('[scan]', e); }
+    if (live === cam) drawTools();
+  };
+  const first = JSON.stringify(cam.controls.can());
+  for (const ms of [500, 1500]) {
+    setTimeout(() => {
+      if (live !== cam || JSON.stringify(cam.controls.can()) === first) return;
+      restore();
+    }, ms);
+  }
+  await restore();
+}
+
+function drawTools() {
+  const box = $('#camtools');
+  if (!box) return;
+  const can = live ? live.controls.can() : {};
+  box.innerHTML = (can.torch ? `<button type="button" id="b-torch" aria-pressed="${torch}">${BOLT}${t('scan.torch')}</button>` : '')
+    + (can.focus ? `<button type="button" id="b-lock" aria-pressed="${locked}">${locked ? LOCK : FOCUS}${t(locked ? 'scan.focusLocked' : 'scan.focusAuto')}</button>` : '');
+  $('#camhint').hidden = !can.focus;
+}
+
+// Toucher l'image : mise au point à cet endroit.
+async function onCamTap(e) {
+  if (e.target.closest('button') || !live?.controls.can().focus) return;
+  const video = $('#video');
+  const box = video.getBoundingClientRect();
+  const px = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+  const py = Math.min(1, Math.max(0, (e.clientY - box.top) / box.height));
+  const ring = $('#focusring');
+  ring.style.left = `${px * 100}%`;
+  ring.style.top = `${py * 100}%`;
+  ring.classList.remove('on'); void ring.offsetWidth; ring.classList.add('on');
+  const r = visibleRect(video.videoWidth, video.videoHeight, box.width, box.height);
+  try {
+    await live.controls.focusAt((r.x + px * r.w) / video.videoWidth, (r.y + py * r.h) / video.videoHeight);
+  } catch (err) { console.warn('[scan]', err); toast(t('scan.focusFail')); }
+}
+
+// Au retour dans l'appli, le téléphone a pu éteindre le flash ou relâcher la mise au point.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && live && (torch || locked)) live.controls.apply().catch(() => {});
+});
 
 function showCamError(code) {
   camError = code;
   const box = $('#camerr');
   if (box) { box.textContent = errText(code); box.hidden = false; }
+  const tools = $('#camtools');
+  if (tools) { tools.innerHTML = ''; $('#camhint').hidden = true; }
 }
 
 function feedback(kind) {
@@ -168,6 +241,22 @@ async function onPhoto(e) {
 // Clics propres à l'onglet Scanner. Renvoie true si le clic est traité ici.
 export function scanClick(tg) {
   const d = tg.dataset;
+  if (tg.id === 'b-torch' || tg.id === 'b-lock') {
+    if (!live) return true;
+    const isTorch = tg.id === 'b-torch';
+    const on = !(isTorch ? torch : locked);
+    (isTorch ? live.controls.setTorch(on) : live.controls.setLock(on)).then(() => {
+      if (isTorch) torch = on; else locked = on;
+      drawTools();
+    }, (e) => { console.warn('[scan]', e); toast(t(isTorch ? 'scan.torchFail' : 'scan.focusFail')); });
+    return true;
+  }
+  if (tg.id === 'b-isbnx') {
+    $('#isbn').value += 'X';
+    tg.hidden = true;
+    scanSubmit($('#f-isbn'));
+    return true;
+  }
   if (tg.id === 'b-target') {
     if (S.target) { S.target = null; render(); return true; }
     openPicker(t('lib.target.pick'), (shelfId) => { S.target = shelfId; closeSheet(); render(); });
@@ -195,6 +284,7 @@ export function scanSubmit(form) {
   const input = $('#isbn');
   const v = input.value;
   input.value = '';
+  $('#b-isbnx').hidden = true;
   input.blur();
   handleIsbn(v);
   return true;

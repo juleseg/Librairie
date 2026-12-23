@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.23.0 — 23 décembre 2026 (scan plus fluide : flash, mise au point, ISBN-10 = ISBN-13)
+
+- **Flash** : bouton dans l'image de la caméra, s'il existe sur l'appareil. Il reste allumé d'un livre à l'autre et s'éteint en quittant le scanner.
+- **Mise au point** : toucher l'image la fait à cet endroit (l'automatique reprend après 3 secondes) ; le bouton « Mise au point » la verrouille jusqu'à un nouvel appui. Chrome Android seulement : Safari (iPhone) ne donne pas ce réglage aux sites, le bouton n'y apparaît pas.
+- **Lecture plus rapide** : une image toutes les 100 ms au lieu de 150, caméra demandée en 1920×1080 mais seule la partie visible est lue ; une image floue entre deux lectures n'oblige plus à recommencer.
+- **Un livre = un ISBN-13**, qu'il soit lu ou tapé en 10 ou en 13 chiffres, avec tirets, espaces ou « ISBN » devant. Bouton « X » pour les ISBN-10 qui finissent par X (absent du clavier à chiffres). La recherche (la mienne et chez un ami) accepte les deux formes, et la fiche du livre affiche les deux numéros.
+- **Autres codes lus** : QR code, Data Matrix, Code 128 et Code 39, seulement s'ils contiennent un ISBN. Un ISBN-10 n'y est pris que s'il est annoncé ou écrit avec ses tirets, pour ne pas ajouter un mauvais livre.
+- ISBN obligatoire : déjà en place depuis la 0.22.0, vérifié sur tous les chemins d'ajout (scan, photo, saisie, import, fiche à la main) et dans la base.
+- 6 tests Node de plus. Cache de l'appli en `librairie-v25`. Rien ne change dans la base ni dans le contrat du dashboard.
+
 ## 0.22.1 — 23 décembre 2026 (auteur collé au titre)
 
 - **Fiches de la BnF** : quand la notice n'a pas de « / », le nom de l'auteur restait collé à la fin du titre (« … (Nouvelle éd. mise à jour) Mojang »). Il est retiré, seulement après une parenthèse fermée pour ne pas abîmer un titre comme « Vie de Molière ». Vaut pour les prochains livres ; une fiche déjà enregistrée se corrige avec « Corriger la fiche ».

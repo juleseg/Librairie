@@ -1,5 +1,6 @@
 // Onglet Amis (0.11.0) : amis, bibliothèques des amis (lecture seule), prêts, demandes, notifications.
 // Volontairement simple (choix de Jules) : pas de profil, pas d'étoiles, pas de recommandations.
+import { isbnQuery, isbnSearchText } from '../books/isbn.js';
 import { repo } from '../data/repo.js';
 import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
@@ -222,12 +223,12 @@ export function friendView() {
 function friendSearch() {
   const box = $('#fres');
   if (!box) return;
-  const q = (S.fq || '').trim().toLowerCase();
+  const q = isbnQuery(S.fq).toLowerCase();
   if (!q) { box.innerHTML = ''; document.querySelectorAll('#lm .cards,#lm .later').forEach((e) => { e.hidden = false; }); return; }
   document.querySelectorAll('#lm .cards,#lm .later').forEach((e) => { e.hidden = true; });
   const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const nq = norm(q);
-  const list = FL.books.filter((b) => norm(`${b.book.title} ${(b.book.authors || []).join(' ')} ${b.book.isbn || ''}`).includes(nq));
+  const list = FL.books.filter((b) => norm(`${b.book.title} ${(b.book.authors || []).join(' ')} ${isbnSearchText(b.book.isbn)}`).includes(nq));
   box.innerHTML = list.length
     ? list.map((b) => `<button type="button" class="li" data-fbook="${b.copyId}"><div class="c">${cover(b.book, 'sm')}</div><div><b>${esc(b.book.title)}</b><i>${esc(authorsText(b.book))}</i></div></button>`).join('')
     : `<p class="hint pad">${t('lib.search.none')}</p>`;

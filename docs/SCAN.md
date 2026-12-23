@@ -72,7 +72,19 @@ Tests faits le 3 décembre 2026 (Chromium sans détecteur natif, donc repli WebA
 
 Reste à faire (§ 6) : iPhone Safari et Android Chrome réels, faible lumière, couverture brillante, dix livres dont deux anciens.
 
+## 8. Flash, mise au point, autres codes (0.23.0)
+
+- `cameraControls(track)` dans `js/scan/scanner.js`. Les boutons n'apparaissent que si `track.getCapabilities()` annonce le réglage (relu après 0,5 s et 1,5 s : certains téléphones l'annoncent en retard).
+- Flash : `torch` (Chrome Android ; Safari iOS, constaté à partir de 17.5). Mise au point : `focusMode` `single-shot` + `pointsOfInterest`, sinon `manual` + distance actuelle ; retour en `continuous`. Safari iOS ne propose aucun réglage de mise au point.
+- Tout l'état est envoyé dans un seul bloc `advanced`, pour qu'un réglage n'en efface pas un autre.
+- Lecture : partie visible de la vidéo seulement (`visibleRect`), EAN-13 à chaque image, autres codes (`qr_code`, `data_matrix`, `code_128`, `code_39`) une image sur quatre ; deux lectures identiques en moins de 1,5 s.
+- Le contenu d'un code passe par `isbnFromCode` (`js/books/isbn.js`), toujours rendu en ISBN-13.
+- Testé avec une caméra simulée (EAN-13 et QR code) et des réglages simulés ; flash et mise au point réels à essayer sur téléphone.
+
 ## Sources
+
+- Flash dans Safari : https://bugs.webkit.org/show_bug.cgi?id=243075
+- Mise au point dans Chrome Android : https://github.com/w3c/mediacapture-image/blob/main/implementation-status.md
 
 - Compatibilité : https://caniuse.com/mdn-api_barcodedetector
 - barcode-detector : https://www.npmjs.com/package/barcode-detector

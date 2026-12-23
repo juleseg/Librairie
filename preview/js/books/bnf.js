@@ -2,6 +2,7 @@
 // presque tout ce qui est publié en France : BD, mangas, petits éditeurs, autoédition.
 // Couverture : service « couverture » de la BnF, lié à l'identifiant ARK de la notice.
 import { getText } from './http.js';
+import { isbn13to10 } from './isbn.js';
 
 const SRU = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=3&query=';
 const positiveInt = (n) => (Number.isInteger(n) && n > 0 && n <= 20000 ? n : null);
@@ -11,14 +12,7 @@ const decode = (s) => String(s ?? '')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
 
 // ISBN-13 978… → ISBN-10 (les notices anciennes ne portent souvent que celui-ci).
-export function isbn10(isbn13) {
-  if (!/^978\d{10}$/.test(isbn13)) return null;
-  const core = isbn13.slice(3, 12);
-  let sum = 0;
-  for (let i = 0; i < 9; i++) sum += (10 - i) * +core[i];
-  const c = (11 - (sum % 11)) % 11;
-  return core + (c === 10 ? 'X' : String(c));
-}
+export const isbn10 = isbn13to10;
 
 // « Camus, Albert (1913-1960). Auteur du texte » → « Albert Camus » ; « Pica (1953-....). Auteur du texte » → « Pica ».
 export function cleanCreator(raw) {
