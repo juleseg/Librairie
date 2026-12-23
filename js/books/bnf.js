@@ -28,6 +28,15 @@ export function cleanCreator(raw) {
   return (m ? `${m[2]} ${m[1]}` : s).replace(/\s+/g, ' ').trim();
 }
 
+// Notice sans « / » : « Titre (Nouvelle éd.) Mojang » → « Titre (Nouvelle éd.) ». Seulement après une parenthèse
+// fermée : ailleurs, le nom de l'auteur peut faire partie du titre (« Vie de Molière »).
+function dropAuthor(title, names) {
+  const m = title.match(/^(.*\)) ([^()]+)$/);
+  if (!m) return title;
+  const rest = m[2].toLowerCase();
+  return names.some((n) => n && `${rest} `.startsWith(`${n.toLowerCase()} `)) ? m[1] : title;
+}
+
 // Une notice Dublin Core (texte XML) → fiche, ou null.
 export function parseRecord(xml) {
   const all = (tag) => [...xml.matchAll(new RegExp(`<dc:${tag}[^>]*>([\\s\\S]*?)</dc:${tag}>`, 'g'))].map((m) => decode(m[1]).trim());
@@ -39,6 +48,7 @@ export function parseRecord(xml) {
   if (!rawTitle.includes(' / ')) title = title.split(' ; ')[0].replace(/\s+\p{Lu}[\p{L}.'-]*(?:\s+\p{Lu}[\p{L}.'-]*)*,\s*\p{Ll}.*$/u, '');
   title = title.replace(/\s+/g, ' ').trim();
   const roles = all('creator');
+  if (!rawTitle.includes(' / ')) title = dropAuthor(title, roles.map(cleanCreator));
   // Auteurs du texte d'abord ; sinon tous les créateurs (dessinateurs, etc.).
   const main = roles.filter((r) => /auteur|autrice/i.test(r));
   const authors = [...new Set((main.length ? main : roles).map(cleanCreator).filter(Boolean))].slice(0, 4);

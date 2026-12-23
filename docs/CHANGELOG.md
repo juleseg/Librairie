@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.22.1 — 23 décembre 2026 (auteur collé au titre)
+
+- **Fiches de la BnF** : quand la notice n'a pas de « / », le nom de l'auteur restait collé à la fin du titre (« … (Nouvelle éd. mise à jour) Mojang »). Il est retiré, seulement après une parenthèse fermée pour ne pas abîmer un titre comme « Vie de Molière ». Vaut pour les prochains livres ; une fiche déjà enregistrée se corrige avec « Corriger la fiche ».
+- Cache de l'appli en `librairie-v24`. Rien ne change dans la base.
+
 ## 0.22.0 — 23 décembre 2026 (base commune des livres, D-041)
 
 - **Une seule recherche par livre, pour tout le monde** : la fiche complète (titre, auteurs, pages, couverture, et maintenant éditeur, année, collection, résumé) est dans notre base. Un livre déjà connu n'interroge plus aucun catalogue extérieur, ni au scan ni à l'ouverture de la fiche.
