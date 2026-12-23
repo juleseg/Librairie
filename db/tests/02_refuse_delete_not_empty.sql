@@ -19,7 +19,7 @@ begin
   insert into public.cabinets (room_id, name) values (r1, 'Armoire') returning id into c1;
   insert into public.shelves (cabinet_id, name, width_cm) values (c1, 'Haut', 80) returning id into s1;
   insert into public.shelves (cabinet_id, name, width_cm) values (c1, 'Bas', 80) returning id into s2;
-  insert into public.books (title, source) values ('Livre test', 'manual') returning id into bk;
+  insert into public.books (isbn, title, source) values ('9780000002015', 'Livre test', 'manual') returning id into bk;
   insert into public.copies (library_id, book_id, shelf_id) values (lib, bk, s1);
 
   -- 1. Pièce avec armoire : refusée
@@ -68,7 +68,7 @@ begin
   insert into public.rooms (library_id, name) values (lib, 'P') returning id into r;
   insert into public.cabinets (room_id, name) values (r, 'A') returning id into c;
   insert into public.shelves (cabinet_id, name, width_cm) values (c, 'E', 50) returning id into s;
-  insert into public.books (title, source) values ('Cascade', 'manual') returning id into bk;
+  insert into public.books (isbn, title, source) values ('9780000002022', 'Cascade', 'manual') returning id into bk;
   insert into public.copies (library_id, book_id, shelf_id) values (lib, bk, s);
   delete from public.libraries where id = lib;
   assert not exists (select 1 from public.rooms where id = r), 'cascade librairie > pièce';

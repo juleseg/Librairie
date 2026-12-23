@@ -1,5 +1,5 @@
 // Détail d'un livre pour sa fiche : résumé (4e de couverture), éditeur, année, collection.
-// Cherché à l'ouverture de la fiche, jamais enregistré en base ; gardé dans le navigateur (localStorage).
+// Cherché une seule fois par livre, puis gardé dans la base commune pour tous (repo.saveBookDetails, 0.22.0).
 // Ordre : BnF (notice UNIMARC, zone 330 = résumé de l'éditeur, souvent fourni par Electre),
 // puis Open Library (description de l'œuvre), puis Google Books.
 import { getJson, getText } from './http.js';
@@ -7,7 +7,6 @@ import { googleKeyParam } from './gkey.js';
 import { isbn10 } from './bnf.js';
 
 const SRU = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=1&query=';
-const KEY = 'bookdetail:';
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const decode = (s) => String(s ?? '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
@@ -57,12 +56,9 @@ async function fromGoogle(isbn) {
   return { summary: v.description ? clean(v.description.replace(/<[^>]+>/g, ' ')) : null, summarySource: 'googlebooks', publisher: v.publisher || null, year: (v.publishedDate || '').slice(0, 4) || null };
 }
 
-const mem = new Map();
-// Renvoie { summary, summarySource, publisher, year, collection } (champs à null si inconnus).
-export async function bookDetails(isbn) {
-  if (!isbn) return {};
-  if (mem.has(isbn)) return mem.get(isbn);
-  try { const c = JSON.parse(localStorage.getItem(KEY + isbn)); if (c) { mem.set(isbn, c); return c; } } catch { /* rien en cache */ }
+// Interroge les catalogues. Renvoie { details: { summary, summarySource, publisher, year, collection }, done } ;
+// done = false si un catalogue n'a pas répondu et qu'il manque le résumé (à réessayer).
+export async function fetchDetails(isbn) {
   const out = { summary: null, summarySource: null, publisher: null, year: null, collection: null };
   let failed = 0;
   for (const f of [fromBnf, fromOpenLibrary, fromGoogle]) {
@@ -73,8 +69,5 @@ export async function bookDetails(isbn) {
     if (!out.summary && r.summary) { out.summary = r.summary; out.summarySource = r.summarySource; }
     if (out.summary && out.publisher) break;
   }
-  mem.set(isbn, out);
-  // Pas gardé si un catalogue n'a pas répondu et qu'il manque le résumé : on réessaiera.
-  if (out.summary || !failed) { try { localStorage.setItem(KEY + isbn, JSON.stringify(out)); } catch { /* plein */ } }
-  return out;
+  return { details: out, done: !!out.summary || !failed };
 }

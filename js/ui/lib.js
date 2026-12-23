@@ -12,7 +12,7 @@ import { ticketUrl, MESSAGES_URL } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { openImport, importClick, importChange } from './import.js';
-import { bookDetails } from '../books/details.js';
+import { bookChanges } from '../domain/bookedit.js';
 import { SHELF_COUNT } from '../domain/shelves.js';
 import { friendsView, friendView, friendCabinetView, friendsClick, friendsSubmit, friendsInput, friendsChange, friendsTyping, openLend, startBadge, resetFriends, knownBook, PEOPLE, day } from './friends.js';
 
@@ -73,6 +73,7 @@ export async function renderLib(c, lib, opts = {}) {
   if (!L || L.lib.id !== lib.id || opts.reload) {
     document.body.classList.add('in');
     app().innerHTML = `<p class="loading">${t('common.loading')}</p>`;
+    L?.stop();
     L = createLibrary(lib, (c.libraries || []).filter((x) => x.sharedSpace));
     try { await L.load(); } catch (e) {
       L = null;
@@ -89,6 +90,9 @@ export async function renderLib(c, lib, opts = {}) {
     if (fromPush) history.replaceState(history.state, '', location.pathname);
     S.view = opts.view || (fromPush ? 'friends' : 'house'); S.target = null; stopReorder();
     refreshPush().catch(() => {});
+    // Fiches encore incomplètes : complétées en arrière-plan, une fois pour tous les comptes.
+    const opened = L;
+    setTimeout(() => opened.completeSome(), 5000);
   }
   mount();
 }
@@ -355,7 +359,8 @@ export function openBook(copyId, confirmDel = false) {
   const p = L.place(it.shelfId);
   const meta = [b.pages ? t('scan.pages', { n: b.pages }) : null, b.isbn ? `ISBN ${b.isbn}` : null, b.source ? t('lib.source', { name: t(`source.${b.source}`) }) : null].filter(Boolean).join(' · ');
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div><div class="meta">${esc(meta)}</div><div class="meta" id="b-pub"></div></div></div>
-    <div class="blurb" id="b-blurb" data-isbn="${esc(b.isbn || '')}">${b.isbn ? `<p class="hint"><span class="spin" aria-hidden="true"></span>${t('lib.blurb.loading')}</p>` : ''}</div>
+    <div class="blurb" id="b-blurb" data-book="${esc(b.id)}">${b.isbn && !b.detailsAt ? `<p class="hint"><span class="spin" aria-hidden="true"></span>${t('lib.blurb.loading')}</p>` : ''}</div>
+    ${b.isbn ? '' : `<p class="hint">${t('book.noIsbn')}</p>`}
     ${L.ownerName(it) ? `<p class="hint">${esc(t('share.bookOf', { name: L.ownerName(it) }))}</p>` : ''}
     ${it.loan ? loanBlock(it, p) : `<div class="where">${esc(where(it))}</div>${p ? `<div class="gap">${mini(p.cabinet, it.copyId)}</div>` : ''}
     <div class="row2">${p ? `<button type="button" class="btn" data-see="${it.copyId}">${t('lib.see')}</button>` : ''}
@@ -368,8 +373,8 @@ export function openBook(copyId, confirmDel = false) {
     <div class="sec">${t('lib.more')}</div>
     ${confirmDel
     ? `<p>${esc(t('lib.remove.confirm', { title: b.title }))}</p><div class="row2"><button type="button" class="btn warn" data-del="${it.copyId}">${t('lib.remove.yes')}</button><button type="button" class="btn alt" data-open="${it.copyId}">${t('lib.no')}</button></div>`
-    : `<div class="row2"><button type="button" class="btn alt" data-askdel="${it.copyId}">${t('lib.remove')}</button></div>`}`);
-  if (b.isbn) showDetails(b.isbn);
+    : `<div class="row2"><button type="button" class="btn alt" data-editbook="${it.copyId}">${t('book.edit')}</button><button type="button" class="btn alt" data-askdel="${it.copyId}">${t('lib.remove')}</button></div>`}`);
+  showDetails(b);
 }
 
 // Livre prêté : à qui, depuis quand, et sa place (gardée pour le ranger au retour).
@@ -383,18 +388,36 @@ function loanBlock(it, p) {
     ${l.borrower ? `<button type="button" class="btn alt" data-askback="${l.id}">${t('loan.askBack')}</button>` : ''}</div>`;
 }
 
-// Résumé (4e de couverture), éditeur, année, collection : chargés après l'ouverture de la fiche.
-async function showDetails(isbn) {
-  const d = await bookDetails(isbn);
+// Résumé (4e de couverture), éditeur, année, collection : dans la base commune, sinon cherchés une fois.
+async function showDetails(book) {
+  const d = await L.completeBook(book).catch(() => book);
   const box = $('#b-blurb');
-  if (!box || box.dataset.isbn !== isbn) return;   // fiche fermée ou autre livre entre-temps
+  if (!box || box.dataset.book !== book.id) return;   // fiche fermée ou autre livre entre-temps
   const pub = [d.publisher, d.year, d.collection].filter(Boolean).join(' · ');
   if (pub) $('#b-pub').textContent = pub;
-  if (!d.summary) { box.innerHTML = `<p class="hint">${t('lib.blurb.none')}</p>`; return; }
+  if (!d.summary) { box.innerHTML = !d.isbn ? '' : `<p class="hint">${t('lib.blurb.none')}</p>`; return; }
   const long = d.summary.length > 420;
   box.innerHTML = `<div class="sec">${t('lib.blurb')}</div><p class="txt${long ? ' clamp' : ''}">${esc(d.summary).replace(/\n\n/g, '<br><br>')}</p>
     ${long ? `<button type="button" class="link" id="b-more">${t('lib.blurb.more')}</button>` : ''}
-    <p class="hint src">${esc(t('lib.blurb.source', { name: t(`source.${d.summarySource}`) }))}</p>`;
+    ${d.summarySource ? `<p class="hint src">${esc(t('lib.blurb.source', { name: t(`source.${d.summarySource}`) }))}</p>` : ''}`;
+}
+
+// Corriger la fiche d'un livre : la correction vaut pour tous les comptes (base commune, 0.22.0).
+function openEditBook(copyId) {
+  const it = L.item(copyId);
+  if (!it) return closeSheet();
+  const b = it.book;
+  const v = (x) => esc(x ?? '');
+  openSheet(`<h2>${t('book.edit')}</h2><p class="hint">${t('book.edit.help')}</p><form id="f-book" data-copy="${it.copyId}" novalidate>
+    ${b.isbn ? `<p class="hint">ISBN ${esc(b.isbn)}</p>` : `<label class="fld">${t('scan.field.isbn')}<input id="k-isbn" inputmode="numeric" maxlength="20" autocomplete="off"></label>`}
+    <label class="fld">${t('scan.field.title')}<input id="k-title" maxlength="500" autocomplete="off" value="${v(b.title)}"></label>
+    <label class="fld">${t('book.authors')}<input id="k-authors" maxlength="1000" autocomplete="off" value="${v((b.authors || []).join(', '))}"></label>
+    <label class="fld">${t('book.publisher')}<input id="k-publisher" maxlength="200" autocomplete="off" value="${v(b.publisher)}"></label>
+    <label class="fld">${t('book.year')}<input id="k-year" inputmode="numeric" maxlength="4" autocomplete="off" value="${v(b.year)}"></label>
+    <label class="fld">${t('book.collection')}<input id="k-collection" maxlength="300" autocomplete="off" value="${v(b.collection)}"></label>
+    <label class="fld">${t('book.pages')}<input id="k-pages" inputmode="numeric" maxlength="5" autocomplete="off" value="${v(b.pages)}"></label>
+    <label class="fld">${t('lib.blurb')}<textarea id="k-summary" rows="6" maxlength="8000">${v(b.summary)}</textarea></label>
+    <p class="err" id="f-err" hidden></p><div class="row2"><button type="submit" class="btn">${t('structure.save')}</button><button type="button" class="btn alt" data-open="${it.copyId}">${t('book.cancel')}</button></div></form>`);
 }
 
 function openSettings() {
@@ -572,13 +595,13 @@ function openRoom(id, confirmDel = false) {
     : `<div class="gap"></div><button type="button" class="btn alt wide" data-askdelroom="${r.id}">${t('lib.room.delete')}</button>`) : ''}`);
 }
 
-// Saisie à la main (livre introuvable ou sans code-barres) ; onDone(fiche enregistrée).
+// Saisie à la main d'un livre introuvable, toujours avec son ISBN ; onDone(fiche enregistrée).
 let manualDone = null;
 export function openManual(isbn, onDone) {
   manualDone = onDone;
   openSheet(`<h2>${t('scan.manualTitle')}</h2><form id="f-manual" novalidate>
-    ${isbn ? `<p class="hint">${esc(t('lib.manual.notFound', { isbn }))}</p>` : ''}
-    <input type="hidden" id="m-isbn" value="${esc(isbn || '')}">
+    <p class="hint">${esc(t('lib.manual.notFound', { isbn }))}</p>
+    <input type="hidden" id="m-isbn" value="${esc(isbn)}">
     <label class="fld">${t('scan.field.title')}<input id="m-title" maxlength="500" autocomplete="off"></label>
     <label class="fld">${t('scan.field.author')}<input id="m-author" maxlength="200" autocomplete="off"></label>
     <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('lib.add')}</button></form>`);
@@ -639,6 +662,7 @@ export async function togglePush(btn) {
 async function logout() {
   stopScan();
   await forgetPush();
+  L?.stop();
   try { await repo.signOut(); } catch { /* on revient à la connexion quoi qu'il arrive */ }
   L = null;
   resetFriends();
@@ -716,6 +740,7 @@ async function onClick(e) {
   if (d.cabinet) return go('cabinet', { cabinetId: d.cabinet, focus: null });
   if (d.open) return openBook(d.open);
   if (d.askdel) return openBook(d.askdel, true);
+  if (d.editbook) return openEditBook(d.editbook);
   if (d.invite) { document.body.classList.remove('in'); return ctx.openInvite(d.invite); }
   if (d.del) {
     const it = L.item(d.del);
@@ -812,14 +837,31 @@ async function onSubmit(e) {
       } catch (err) { formError(err); }
     });
   }
+  if (f.id === 'f-book') {
+    return busy(btn, async () => {
+      try {
+        const it = L.item(f.dataset.copy);
+        const val = (k) => $(`#k-${k}`)?.value;
+        const changes = bookChanges(it.book, {
+          isbn: val('isbn'), title: val('title'), authors: val('authors'), publisher: val('publisher'),
+          year: val('year'), collection: val('collection'), pages: val('pages'), summary: val('summary'),
+        });
+        if (Object.keys(changes).length) {
+          await L.updateBook(it.book.id, changes);
+          render(); toast(t('book.saved'));
+        }
+        openBook(it.copyId);
+      } catch (err) { formError(err); }
+    });
+  }
   if (f.id === 'f-manual') {
     return busy(btn, async () => {
       try {
         const author = $('#m-author').value.trim();
-        const isbn = $('#m-isbn').value || null;
+        const isbn = $('#m-isbn').value;
         const book = await repo.saveBook({ isbn, title: $('#m-title').value, authors: author ? [author] : [], source: 'manual' });
         // Saisi à la main après « introuvable » : signalé d'office, avec le titre tapé (pour l'admin du dashboard).
-        if (isbn) repo.reportMissing(isbn, [book.title, author].filter(Boolean).join(' — ')).catch(() => {});
+        repo.reportMissing(isbn, [book.title, author].filter(Boolean).join(' — ')).catch(() => {});
         closeSheet();
         await manualDone?.(book);
       } catch (err) { formError(err); }
@@ -836,7 +878,7 @@ async function onChange(e) {
   const el = e.target;
   if (friendsChange(el)) return;
   if (importChange(el)) return;
-  if (el.id === 'libsel') { closeSheet(); stopScan(); L = null; return ctx.setActive(el.value); }
+  if (el.id === 'libsel') { closeSheet(); stopScan(); L.stop(); L = null; return ctx.setActive(el.value); }
   if (el.id === 'langsel') { await setLang(el.value, { remember: true }); closeSheet(); mount(); }
   if (el.id === 'photo') { /* géré par le scanner */ }
 }
