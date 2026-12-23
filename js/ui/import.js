@@ -1,13 +1,13 @@
 // Importer ses livres depuis un export (0.14.0, demande de Biboune) : Goodreads, The StoryGraph
 // ou un tableur CSV (titre, auteur, ISBN). Les livres arrivent dans « À ranger ».
 // Chaque ISBN est cherché comme au scan (catalogue de la base, BnF, Open Library, Google Books) ;
-// sans résultat ou sans ISBN, la fiche est faite avec le titre et l'auteur du fichier.
+// sans résultat, la fiche est faite avec le titre et l'auteur du fichier. Une ligne sans ISBN n'est pas
+// importée (ISBN obligatoire, D-041) : elle est listée dans les échecs.
 import { repo } from '../data/repo.js';
 import { t } from '../i18n.js';
 import { esc } from './dom.js';
 import { lookupBook } from '../books/lookup.js';
 import { readExport } from '../books/importfile.js';
-import { normalize } from '../domain/books.js';
 import { L, go, openSheet, closeSheet, toast, errText } from './lib.js';
 
 const MAX = 2000;
@@ -102,14 +102,11 @@ async function run() {
 
 // true = ajouté, false = déjà dans la bibliothèque.
 async function importOne(b) {
-  if (b.isbn && L.findByIsbn(b.isbn)) return false;
-  const key = normalize(b.title);
-  if (!b.isbn && key && L.items.some((i) => normalize(i.book.title) === key)) return false;
+  if (!b.isbn) throw Object.assign(new Error('no_isbn'), { code: 'import_noisbn' });
+  if (L.findByIsbn(b.isbn)) return false;
   let book = null;
-  if (b.isbn) {
-    const found = await lookupBook(b.isbn).catch(() => ({ book: null }));
-    if (found.book) book = found.book.id ? found.book : await repo.saveBook(found.book);
-  }
+  const found = await lookupBook(b.isbn).catch(() => ({ book: null }));
+  if (found.book) book = found.book.id ? found.book : await repo.saveBook(found.book);
   if (!book) {
     if (!b.title) throw Object.assign(new Error('not_found'), { code: 'import_notitle' });
     book = await repo.saveBook({ isbn: b.isbn, title: b.title, authors: b.authors, source: 'manual' });

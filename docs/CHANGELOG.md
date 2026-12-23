@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.22.0 — 23 décembre 2026 (base commune des livres, D-041)
+
+- **Une seule recherche par livre, pour tout le monde** : la fiche complète (titre, auteurs, pages, couverture, et maintenant éditeur, année, collection, résumé) est dans notre base. Un livre déjà connu n'interroge plus aucun catalogue extérieur, ni au scan ni à l'ouverture de la fiche.
+- **Livres déjà là** : leurs résumés sont complétés en arrière-plan à l'ouverture de l'appli (40 livres au plus à chaque fois, un toutes les 1,5 s), puis gardés pour tous les comptes.
+- **« Corriger la fiche »** : titre, auteurs, éditeur, année, collection, pages, résumé. La correction est visible par tous les comptes au prochain chargement. Il faut avoir le livre chez soi. Les catalogues n'écrasent jamais une correction, et chaque modification est gardée dans un historique (qui, quand, avant, après).
+- **ISBN obligatoire** : le lien « Livre sans ISBN » disparaît ; à l'import, une ligne sans ISBN est refusée et listée. Les anciennes fiches sans ISBN restent visibles ; l'ISBN est demandé à la première correction, et si le livre est déjà connu, les deux fiches n'en font plus qu'une.
+- Migration `20261223100000_shared_book_base.sql` (NAS seulement), test `db/tests/16_shared_book_base.sql`, 5 tests dans `preview/tests/bookedit.test.mjs`. Aucune fonction d'admin ne change (contrat du dashboard inchangé).
+- Cache de l'appli en `librairie-v23`.
+
 ## 0.21.0 — 22 décembre 2026 (appli installée sur téléphone, D-librairie-10)
 
 - **Sur téléphone et tablette, l'appli installée seulement** (demande de Jules, pour toutes ses applis ; D-040) : dans un navigateur, un écran « Installe l'appli Librairie » remplace l'appli, avec le bouton d'installation quand Chrome le propose, sinon les étapes (Chrome Android, Safari iPhone et iPad). Rien ne change sur ordinateur ni dans l'appli installée.

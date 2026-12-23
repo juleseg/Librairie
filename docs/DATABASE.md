@@ -13,7 +13,7 @@ Branches Neon : `main` (production) et `test-migrations` (essais, avec 3 comptes
 | `rooms` | Pièces | id, library_id, name, sort_order |
 | `cabinets` | Armoires | id, room_id, name, sort_order, shelf_width_cm (largeur commune des étagères, 1 à 500, défaut 80) |
 | `shelves` | Étagères | id, cabinet_id, name (repli rempli par la base, voir § 3 bis), width_cm, sort_order (numéro 1, 2, 3…) |
-| `books` | Catalogue commun (une fiche par ISBN) | id, isbn, title, authors, cover_url, pages, source, created_at |
+| `books` | Catalogue commun (une fiche par ISBN) | id, isbn, title, authors, cover_url, pages, source, publisher, published_year, collection, summary, summary_source, details_at, created_at |
 | `copies` | Exemplaires physiques | id, library_id, book_id, shelf_id, position, thickness_cm, added_by, created_at |
 | `invitations` | Invitations à rejoindre une librairie | id, library_id, email, token, status, created_at |
 
@@ -38,7 +38,7 @@ neon_auth."user" ─┬─< library_members >── libraries ─┬─< rooms �
 
 ## 3. Règles de contenu
 
-- **ISBN** : 13 chiffres (le front convertit les ISBN-10). Facultatif pour un livre saisi à la main sans code-barres. Unique.
+- **ISBN** : 13 chiffres (le front convertit les ISBN-10). Unique et **obligatoire** depuis 0.22.0 (contrainte `books_isbn_required`, `NOT VALID` : les anciennes fiches sans ISBN restent).
 - **cover_url** : doit commencer par `https://`. Construite par le front avec l'identifiant de couverture Open Library : `https://covers.openlibrary.org/b/id/<cover_i>-M.jpg`. Jamais à partir de l'ISBN.
 - **source** : `bnf`, `openlibrary`, `googlebooks`, `web` (fiche vérifiée par l'admin depuis un site sans API, 0.19.0) ou `manual`.
 - **width_cm** : obligatoire, supérieur à 0 (la base accepte jusqu'à 10 000, 1 décimale). Le front et les fonctions `create_cabinet` / `set_shelf_count` imposent de 1 à 500 cm, 80 par défaut. **shelf_width_cm** (armoire) : de 1 à 500, 80 par défaut ; c'est la largeur des étagères ajoutées.
@@ -74,7 +74,7 @@ La RLS est activée sur les 8 tables. La Data API n'expose que le schéma `publi
 - **Pièces, armoires, étagères, exemplaires** : tout membre d'une librairie (propriétaire ou non) peut lire, ajouter, modifier et supprimer ce qui s'y trouve. Rien n'est visible d'une autre librairie.
 - **Garde-fous** : un exemplaire ne peut être rangé que sur une étagère de sa librairie ; une armoire ou une étagère ne peut pas être déplacée vers une autre librairie ; une pièce ne change pas de librairie ; l'auteur d'un ajout (`added_by`) ne se modifie pas.
 - **Suppression d'un emplacement non vide** : refusée par trois triggers `BEFORE DELETE` (`rooms_refuse_delete`, `cabinets_refuse_delete`, `shelves_refuse_delete`, fonction `private.refuse_delete_not_empty()`, SECURITY DEFINER pour voir tout le contenu). Erreur SQLSTATE `23503`, message `not_empty: …`. Le refus ne joue que pour une suppression directe : quand le parent n'existe déjà plus (suppression de la librairie, cascade), la suppression passe. Les clés étrangères `ON DELETE CASCADE` / `SET NULL` ne changent pas.
-- **Catalogue `books`** : tout le monde connecté lit et ajoute. Personne ne modifie ni ne supprime.
+- **Catalogue `books`** : tout le monde connecté lit et ajoute. Personne n'écrit directement sur une fiche existante : les modifications passent par `update_book` et `save_book_details` (§ 4 ter).
 - **Invitations** : seul le propriétaire invite, voit, révoque ou supprime les invitations de sa librairie. La personne invitée voit les invitations en attente adressées à son e-mail, à condition que cet e-mail soit vérifié (`neon_auth."user"."emailVerified"`).
 
 **Accepter une invitation** : le front appelle `accept_invitation(token)`. La fonction vérifie que l'invitation est en attente, a moins de 14 jours et vise l'e-mail vérifié de la personne connectée. Elle ajoute alors la personne comme `member` et passe l'invitation à `accepted`. Un jeton ne sert qu'une fois.
@@ -99,6 +99,14 @@ Fonctions appelées par l'appli (`POST <Data API>/rpc/<nom>`), toutes en SECURIT
 
 Autres changements : trigger `library_members_keep_owner` (une librairie garde son propriétaire, sauf suppression de la librairie entière) ; `update` sur `library_members` retiré à `authenticated` ; statut d'invitation `declined` ajouté. Ce que range un membre reste dans la librairie après son départ. Annuler une invitation = la passer à `revoked` (droit existant du propriétaire).
 
+## 4 ter. Base commune des livres (0.22.0, migration `20261223100000`)
+
+- `save_book_details(p_book_id, p_publisher, p_year, p_collection, p_summary, p_summary_source, p_done)` : réponse des catalogues extérieurs. Ne remplit que les champs vides ; `p_done` marque `details_at`, après quoi la fonction ne change plus rien.
+- `update_book(p_book_id, p_changes jsonb)` : correction par un utilisateur. `p_changes` ne contient que les champs modifiés (`title`, `authors`, `pages`, `publisher`, `published_year`, `collection`, `summary`). `isbn` n'est accepté que pour une ancienne fiche qui n'en a pas (clé de contrôle vérifiée) ; s'il est déjà connu, l'ancienne fiche est fondue dans la fiche commune.
+- Les deux demandent que le compte ait le livre dans une de ses librairies (sinon 42501) et renvoient la fiche à jour.
+- `private.book_edits` : une ligne par modification d'une fiche (trigger `books_log_edit`), `changes = {champ: {old, new}}`. Non lisible par l'appli. Dernières modifications : `select e.edited_at, u.name, b.isbn, e.changes from private.book_edits e join public.books b on b.id = e.book_id left join neon_auth."user" u on u.id = e.user_id order by e.id desc limit 50;`
+- Test `db/tests/16_shared_book_base.sql`.
+
 ## 5. Librairie personnelle
 
 Neon n'autorise pas de trigger sur la table des comptes (D-016). Après chaque connexion, le front appelle :
@@ -116,7 +124,7 @@ POST <Data API>/rpc/ensure_personal_library   {"p_name": "Ma librairie"}
 - **Vérification d'e-mail** : doit rester obligatoire dans Neon Auth (code OTP). Elle empêche quelqu'un de créer un compte avec l'adresse d'une autre personne pour voler son invitation.
 - **Origine autorisée** : `https://juleseg.github.io` (Neon Auth et CORS de la Data API). À ajuster si l'appli change de domaine ; `localhost` est autorisé par Neon Auth pour le développement, mais pas par le CORS de la Data API.
 - **Dernier propriétaire** : rien n'empêche un propriétaire de se retirer de sa propre librairie partagée. Les membres restants gardent l'accès, mais plus personne ne peut inviter ni renommer.
-- **Fiche de catalogue erronée** : corrigeable seulement depuis l'éditeur SQL de la console Neon.
+- **Fiche de catalogue erronée** : corrigeable dans l'appli (« Corriger la fiche », § 4 ter).
 - **Stockage d'objets** : présent par défaut sur la branche, non utilisé (aucun bucket).
 
 ## 7. Dépendances à Neon (test de portabilité)

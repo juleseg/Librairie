@@ -20,8 +20,8 @@ begin
 
     lib := public.ensure_personal_library('Test étagères');
     insert into public.rooms (library_id, name) values (lib, 'Salon') returning id into r;
-    insert into public.books (title, source) values ('Livre 1', 'manual') returning id into bk;
-    insert into public.books (title, source) values ('Livre 2', 'manual') returning id into bk2;
+    insert into public.books (isbn, title, source) values ('9780000003012', 'Livre 1', 'manual') returning id into bk;
+    insert into public.books (isbn, title, source) values ('9780000003029', 'Livre 2', 'manual') returning id into bk2;
 
     -- 1. Création : 4 étagères, largeur commune 70, numérotées 1 à 4, noms calculés par la base
     c := public.create_cabinet(r, '  Armoire A ', 4, 70);

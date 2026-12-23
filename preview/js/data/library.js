@@ -1,6 +1,7 @@
 // Ce que l'interface sait de la librairie ouverte : meubles, étagères et livres, gardés en mémoire.
 // Chargé une fois à l'ouverture, puis tenu à jour après chaque écriture (qui passe toujours par repo.js).
 import { repo } from './repo.js';
+import { fetchDetails } from '../books/details.js';
 
 export const DEFAULT_SHELF_WIDTH = 80;   // la largeur n'est plus utilisée (épaisseur abandonnée), mais la base la demande
 
@@ -8,6 +9,8 @@ export const DEFAULT_SHELF_WIDTH = 80;   // la largeur n'est plus utilisée (ép
 // Leurs pièces suivent les miennes dans L.rooms, marquées shared = { libId, with }.
 export function createLibrary(lib, spaces = []) {
   const libs = () => [lib, ...L.spaces];
+  const pending = new Map();   // bookId → recherche en cours dans les catalogues
+  let stopped = false;
   const tag = (rooms, sp) => rooms.map((r) => ({ ...r, libId: sp ? sp.id : lib.id, shared: sp ? { libId: sp.id, with: sp.sharedWith } : null }));
   const L = {
     lib,
@@ -133,6 +136,42 @@ export function createLibrary(lib, spaces = []) {
       await repo.returnLoan(it.loan.id);
       it.loan = null;
     },
+    // ---- Base commune des livres (0.22.0) ----
+    // Fiche relue de la base : même livre mis à jour partout à l'écran.
+    applyBook(oldId, fresh) {
+      for (const it of L.items) if (it.book.id === oldId) it.book = fresh;
+      if (fresh.id !== oldId && L.reads.has(oldId)) {   // ancienne fiche sans ISBN fondue dans la fiche commune
+        if (!L.reads.has(fresh.id)) L.reads.set(fresh.id, L.reads.get(oldId));
+        L.reads.delete(oldId);
+      }
+      return fresh;
+    },
+    async updateBook(bookId, changes) {
+      return L.applyBook(bookId, await repo.updateBook(bookId, changes));
+    },
+    // Résumé, éditeur, année, collection : dans la base s'ils y sont déjà, sinon cherchés une fois
+    // dans les catalogues puis enregistrés pour tout le monde. Un seul appel à la fois par livre.
+    completeBook(book) {
+      if (book.detailsAt || !book.isbn) return Promise.resolve(book);
+      if (!pending.has(book.id)) {
+        pending.set(book.id, (async () => {
+          const { details, done } = await fetchDetails(book.isbn);
+          return L.applyBook(book.id, await repo.saveBookDetails(book.id, details, done));
+        })().finally(() => pending.delete(book.id)));
+      }
+      return pending.get(book.id);
+    },
+    // Livres déjà là mais jamais complétés : quelques-uns à chaque ouverture, l'un après l'autre.
+    async completeSome(max = 40, pause = 1500) {
+      const todo = [...new Map(L.items.map((i) => [i.book.id, i.book])).values()].filter((b) => b.isbn && !b.detailsAt).slice(0, max);
+      let failed = 0;
+      for (const b of todo) {
+        if (stopped || failed >= 3 || navigator.onLine === false) return;
+        try { if (!(await L.completeBook(b)).detailsAt) failed++; } catch { failed++; }
+        await new Promise((r) => setTimeout(r, pause));
+      }
+    },
+    stop() { stopped = true; },
     async setRead(bookId, read) {
       await repo.setRead(bookId, read);
       if (read) L.reads.set(bookId, new Date().toISOString().slice(0, 10)); else L.reads.delete(bookId);

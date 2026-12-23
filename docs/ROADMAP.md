@@ -6,7 +6,7 @@ Classées par rapport valeur / effort. Valeur : ce que ça change au quotidien. 
 |---|---|---|---|---|
 | 1 | **Clé Google Books** (Q-07) | haute | S | à créer par Jules (5 min) ; meilleure couverture des livres français |
 | 2 | **Sauvegarde planifiée** | haute | S | script `BACKUP.md` en tâche quotidienne ; aujourd'hui 6 h d'historique seulement |
-| 3 | **Corriger une fiche** (titre, auteur, couverture) pour sa librairie | haute | M | répond aussi au risque « catalogue commun » (`AUDIT.md` n° 3) : la correction vaut pour la librairie, pas pour tous |
+| 3 | **Corriger une fiche** | haute | M | fait en 0.22.0 (D-041) : la correction vaut pour tous. Reste la couverture, pas encore modifiable |
 | 4 | **Ranger par auteur ou par genre** (suggestion « à côté des livres du même auteur ») | haute | M | prolonge D-005 ; garde « premier emplacement libre » en secours |
 | 5 | **Export CSV** de Mes livres (et import d'un CSV) | moyenne | S | utile pour assurance, inventaire, passage vers un autre outil |
 | 6 | **Scan en lot** : scanner plusieurs livres à la suite, rangement proposé à la fin | moyenne | M | pour la première saisie d'une grande bibliothèque |

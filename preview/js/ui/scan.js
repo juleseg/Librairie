@@ -33,8 +33,7 @@ export function scanView() {
     <div id="res">${resultCard()}</div>
     ${target}
     <form class="isbn" id="f-isbn" novalidate><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="${esc(t('lib.isbn.ph'))}" aria-label="${esc(t('lib.isbn.ph'))}"><button type="submit" class="btn alt">OK</button></form>
-    <div class="links"><label class="lnk">${t('lib.photo')}<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
-    <button type="button" class="lnk" id="b-noisbn">${t('scan.noIsbn')}</button></div>`;
+    <div class="links"><label class="lnk">${t('lib.photo')}<input type="file" id="photo" accept="image/*" capture="environment" hidden></label></div>`;
   $('#photo').addEventListener('change', onPhoto);
   startCamera();
 }
@@ -174,7 +173,6 @@ export function scanClick(tg) {
     openPicker(t('lib.target.pick'), (shelfId) => { S.target = shelfId; closeSheet(); render(); });
     return true;
   }
-  if (tg.id === 'b-noisbn') { openManual(null, addBook); return true; }
   if (d.manual) { openManual(d.manual, addBook); return true; }
   if (d.report) {
     tg.disabled = true;

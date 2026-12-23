@@ -213,6 +213,11 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Exceptions : le retour de connexion nuagepean, qui peut arriver hors de la fenêtre de l'appli, et `about.html`, la page qu'on partage pour présenter l'appli.
 - Conséquence : un iPhone ne partage pas le stockage de Safari avec l'appli installée ; on s'y connecte donc une première fois après l'installation.
 
+### D-041 — Base commune des livres, corrigeable par tous
+- Décision (Jules, 23/12/2026) : les livres connus vivent dans notre base, pour ne plus dépendre des API ; une donnée saisie par un utilisateur vaut pour tous ; l'ISBN est obligatoire. Remplace D-014 sur un point (les fiches se modifient maintenant) et la ligne 3 de `ROADMAP.md` (correction par librairie).
+- Garde-fous choisis : seul un compte qui a le livre peut corriger sa fiche ; les catalogues ne remplissent que les champs vides, une seule fois ; historique complet dans `private.book_edits` pour revenir en arrière.
+- Conséquence : un livre sans ISBN (souvent d'avant 1970) ne peut plus être ajouté.
+
 ## Propositions à valider
 
 Aucune en attente.

@@ -1,6 +1,7 @@
 // Seule porte d'accès aux données pour le reste de l'appli.
 import { neon } from './neon-repo.js';
 import { SHELF_COUNT, parseShelfCount } from '../domain/shelves.js';
+import { normalizeIsbn } from '../books/isbn.js';
 
 // Traduit n'importe quelle erreur en un code stable que l'interface sait afficher.
 export function toCode(e) {
@@ -31,6 +32,8 @@ export function toCode(e) {
   if (/not_last/.test(text)) return 'not_last';
   if (/max_shelves/.test(text)) return 'max_shelves';
   if (/bad_shelf_count/.test(text)) return 'bad_shelf_count';
+  if (/isbn_required/.test(text)) return 'bad_isbn';
+  if (/title_empty/.test(text)) return 'title_empty';
   if (/bad_width/.test(text)) return 'bad_width';
   if (/bad_name/.test(text)) return 'name_empty';
   if (/not_found|p0002/.test(text)) return 'not_found';
@@ -280,26 +283,31 @@ export const repo = {
   // Livres introuvables : signalement par l'utilisateur, liste et suivi pour l'administrateur.
   reportMissing: (isbn, note = null) => wrap(async () => { await neon.rpc('report_missing', { p_isbn: isbn, p_note: note }); }),
 
-  // Catalogue commun (books) : lecture par ISBN, ajout (D-014). Les fiches existantes ne sont jamais modifiées.
+  // Base commune des livres (books) : une fiche par ISBN, lue avant tout catalogue extérieur (D-014, D-041).
   findBookByIsbn: (isbn) => wrap(async () => toBook(await neon.selectBookByIsbn(isbn))),
   // Enregistre la fiche si l'ISBN n'est pas encore au catalogue ; renvoie la fiche de la base.
   saveBook: (draft) => wrap(async () => {
     const row = cleanBook(draft);
-    if (row.isbn) {
-      const existing = await neon.selectBookByIsbn(row.isbn);
-      if (existing) return toBook(existing);
-    }
+    const existing = await neon.selectBookByIsbn(row.isbn);
+    if (existing) return toBook(existing);
     try {
       return toBook(await neon.insertBook(row));
     } catch (e) {
       // Ajouté entre-temps par un autre compte (ISBN unique) : on relit la fiche.
-      if (row.isbn && /23505|duplicate key|unique/i.test(`${e?.code} ${e?.message}`)) {
+      if (/23505|duplicate key|unique/i.test(`${e?.code} ${e?.message}`)) {
         const again = await neon.selectBookByIsbn(row.isbn);
         if (again) return toBook(again);
       }
       throw e;
     }
   }),
+  // Corriger une fiche, pour tous les comptes : changes = seulement les champs modifiés (domain/bookedit.js).
+  updateBook: (bookId, changes) => wrap(async () => toBook(await neon.rpc('update_book', { p_book_id: bookId, p_changes: changes }))),
+  // Ranger dans la base ce que les catalogues ont répondu (champs vides seulement). done : tous ont répondu.
+  saveBookDetails: (bookId, d, done) => wrap(async () => toBook(await neon.rpc('save_book_details', {
+    p_book_id: bookId, p_publisher: d.publisher || null, p_year: Number(d.year) || null, p_collection: d.collection || null,
+    p_summary: d.summary || null, p_summary_source: d.summary ? d.summarySource : null, p_done: !!done,
+  }))),
   // Nombre d'exemplaires de ce livre déjà présents dans la librairie (doublon).
   countCopies: (libraryId, bookId) => wrap(async () => ((await neon.countCopiesOfBook(libraryId, bookId)) || []).length),
   // shelfId vide = livre non rangé (D-012) ; position = place sur l'étagère (0 à gauche).
@@ -341,14 +349,19 @@ export const repo = {
 
 function toBook(r) {
   if (!r) return null;
-  return { id: r.id, isbn: r.isbn, title: r.title, authors: r.authors || [], cover_url: r.cover_url, pages: r.pages, source: r.source };
+  return {
+    id: r.id, isbn: r.isbn, title: r.title, authors: r.authors || [], cover_url: r.cover_url, pages: r.pages, source: r.source,
+    publisher: r.publisher || null, year: r.published_year || null, collection: r.collection || null,
+    summary: r.summary || null, summarySource: r.summary_source || null, detailsAt: r.details_at || null,
+  };
 }
 
 // Fiche propre avant envoi : mêmes règles que la base (DATABASE.md § 3).
 function cleanBook(d) {
   const title = String(d?.title ?? '').trim().slice(0, 500);
   if (!title) throw bad('title_empty');
-  const isbn = /^[0-9]{13}$/.test(d?.isbn ?? '') ? d.isbn : null;
+  const isbn = normalizeIsbn(d?.isbn);   // obligatoire (D-041)
+  if (!isbn) throw bad('bad_isbn');
   const pages = Number.isInteger(d?.pages) && d.pages >= 1 && d.pages <= 20000 ? d.pages : null;
   const cover = /^https:\/\//.test(d?.cover_url ?? '') ? d.cover_url : null;
   const authors = (d?.authors || []).map((a) => String(a).trim()).filter(Boolean).slice(0, 20);

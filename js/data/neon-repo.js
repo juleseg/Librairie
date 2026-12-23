@@ -13,6 +13,9 @@ async function run(fn) {
   return res && typeof res === 'object' && 'data' in res ? res.data : res;
 }
 
+// Fiche complète de la base commune (0.22.0).
+const BOOK = 'id, isbn, title, authors, cover_url, pages, source, publisher, published_year, collection, summary, summary_source, details_at';
+
 export const neon = {
   signUp: (email, password, name) => run(() => auth.signUp.email({ email, password, name })),
   signIn: (email, password) => run(() => auth.signIn.email({ email, password })),
@@ -38,9 +41,9 @@ export const neon = {
 
   // Livres et exemplaires.
   selectBookByIsbn: (isbn) => run(() =>
-    client.from('books').select('id, isbn, title, authors, cover_url, pages, source').eq('isbn', isbn).maybeSingle()),
+    client.from('books').select(BOOK).eq('isbn', isbn).maybeSingle()),
   insertBook: (book) => run(() =>
-    client.from('books').insert(book).select('id, isbn, title, authors, cover_url, pages, source').single()),
+    client.from('books').insert(book).select(BOOK).single()),
   countCopiesOfBook: (libraryId, bookId) => run(() =>
     client.from('copies').select('id').eq('library_id', libraryId).eq('book_id', bookId)),
   insertCopy: (copy) => run(() => client.from('copies').insert(copy).select('id').single()),
@@ -52,7 +55,7 @@ export const neon = {
     .catch(() => run(() => client.from('copies').select('id, book_id, shelf_id, position, created_at').eq('library_id', libraryId)
       .order('created_at', { ascending: true }).range(0, 9999))),
   selectBooks: (bookIds) => run(() =>
-    client.from('books').select('id, isbn, title, authors, cover_url, pages, source').in('id', bookIds).range(0, 9999)),
+    client.from('books').select(BOOK).in('id', bookIds).range(0, 9999)),
   // Partage (étape 8) : invitations en attente d'une librairie (propriétaire seulement, par la RLS).
   selectPendingInvitations: (libraryId) => run(() =>
     client.from('invitations').select('id, email, token, created_at').eq('library_id', libraryId)
