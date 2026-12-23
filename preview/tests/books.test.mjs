@@ -89,6 +89,15 @@ test('BnF : notice Dublin Core → fiche', () => {
   assert.match(b.cover_url, /^https:\/\/catalogue\.bnf\.fr\/couverture\?.*cb427613515/);
 });
 
+test('BnF : auteur collé après la parenthèse du titre', () => {
+  const title = (t, c) => parseRecord(`<dc:title>${t}</dc:title><dc:creator>${c}. Auteur du texte</dc:creator>`).title;
+  assert.equal(title('Minecraft : redstone : le guide officiel (Nouvelle éd. mise à jour) Mojang', 'Mojang'), 'Minecraft : redstone : le guide officiel (Nouvelle éd. mise à jour)');
+  assert.equal(title('Poésies (Éd. illustrée) Paul Verlaine', 'Verlaine, Paul (1844-1896)'), 'Poésies (Éd. illustrée)');
+  assert.equal(title('Vie de Molière', 'Molière (1622-1673)'), 'Vie de Molière');
+  assert.equal(title('Le guide (presque) complet', 'Mojang'), 'Le guide (presque) complet');
+  assert.equal(title('Le (vrai) Mojangues', 'Mojang'), 'Le (vrai) Mojangues');
+});
+
 test('BnF : titre sans « / », auteurs inversés, ISBN-10', () => {
   const b = parseRecord('<dc:title>La révélation. Chapitre 1 ([Coffret collector]) Alex Alice, scénario, storyboard... ; Xavier Dorison, concept original</dc:title><dc:format>1 volume/191 pages</dc:format>');
   assert.equal(b.title, 'La révélation. Chapitre 1 ([Coffret collector])');
