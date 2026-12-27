@@ -210,7 +210,7 @@ function resultCard() {
     // Livre prêté qu'on a de nouveau en main : on le marque rendu et on montre sa place.
     pill = `<span class="pill">${t('loan.pill')}</span>`;
     act = `<div class="where">${esc(where(it))}</div>${p ? `<div class="hint">${esc(t('loan.placeKept', { place: shelfPath(p.shelf.id) }))}</div>` : ''}
-      <button type="button" class="btn" data-giveback="${it.copyId}">${t('loan.returned')}</button>`;
+      ${it.loan.mine ? `<button type="button" class="btn" data-giveback="${it.copyId}">${t('loan.returned')}</button>` : ''}`;
   } else if (r.kind === 'own') {
     pill = `<span class="pill">${t('lib.own')}</span>`;
     act = p

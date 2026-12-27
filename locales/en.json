@@ -251,8 +251,8 @@
   "note.loan_returned": "{name} got \"{book}\" back.",
   "note.announcement": "Message:",
   "loan.lend": "Lend",
-  "loan.name": "Their first name",
-  "loan.namePh": "First name",
+  "loan.name": "Their name",
+  "loan.namePh": "First or last name",
   "loan.date": "Loan date",
   "loan.submit": "Lend the book",
   "loan.lentToast": "Lent to {name}.",
@@ -276,7 +276,7 @@
   "err.too_soon": "You already asked for it back today.",
   "err.no_account": "This person has no account: they can't be notified.",
   "err.bad_date": "Invalid loan date.",
-  "err.lend_who": "Type a first name.",
+  "err.lend_who": "Type a name.",
   "about.share": "Share the app",
   "about.open": "About the app",
   "about.shareText": "My bookshelves in pictures: I scan my books, know where they are and can lend them. Try Librairie:",
@@ -469,6 +469,11 @@
   "friends.unask": "Cancel the request",
   "friends.unasked": "Request cancelled.",
   "loan.who": "Lend to whom?",
-  "loan.other": "Someone else",
-  "loan.at": "at {name}'s since {date}"
+  "loan.other": "Someone outside the app",
+  "loan.at": "at {name}'s since {date}",
+  "loan.otherHelp": "They have nothing to install and receive nothing.",
+  "loan.note": "Note (optional)",
+  "loan.edit": "Edit the loan",
+  "loan.edited": "Loan updated.",
+  "loan.lentSince": "Lent out since {date}"
 }

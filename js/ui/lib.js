@@ -34,7 +34,7 @@ const $ = (sel) => document.querySelector(sel);
 export const errText = (code) => { const k = `err.${code}`; const s = t(k); return s !== k ? s : t('err.unknown'); };
 export const authorsText = (b) => (b.authors?.length ? b.authors.join(', ') : t('scan.unknownAuthor'));
 export function where(it) {
-  if (it?.loan) return t('loan.lentTo', { name: it.loan.name, date: day(it.loan.lentOn) });
+  if (it?.loan) return it.loan.name ? t('loan.lentTo', { name: it.loan.name, date: day(it.loan.lentOn) }) : t('loan.lentSince', { date: day(it.loan.lentOn) });
   const p = it?.shelfId ? L.place(it.shelfId) : null;
   if (!p) return t('lib.later');
   return shelfPath(p.shelf.id);
@@ -345,9 +345,10 @@ export function openBook(copyId, { more = false, del = false } = {}) {
   openSheet(`<div class="bhead"><div class="c">${cover(b, 'lg')}</div><div><h2>${esc(b.title)}</h2><div class="au">${esc(authorsText(b))}</div>
       ${p && !it.loan ? `<button type="button" class="where lnkw" data-see="${it.copyId}">${esc(where(it))}</button>` : `<div class="where">${esc(where(it))}</div>`}
       ${it.loan ? `<div class="meta">${esc(t('loan.placeKept', { place: p ? shelfPath(p.shelf.id) : t('lib.later') }))}</div>` : ''}
+      ${it.loan?.note ? `<div class="meta loannote">${esc(it.loan.note)}</div>` : ''}
       ${owner ? `<div class="meta">${esc(t('share.bookOf', { name: owner }))}</div>` : ''}</div></div>
     <div class="row2">${it.loan ? '' : `<button type="button" class="btn" data-place="${it.copyId}">${t(p ? 'lib.move' : 'lib.place')}</button>`}
-      ${it.loan ? `<button type="button" class="btn" data-giveback="${it.copyId}">${t('loan.returned')}</button>${it.loan.borrower ? `<button type="button" class="btn alt" data-askback="${it.loan.id}"${it.loan.returnAsked ? ' disabled' : ''}>${t(it.loan.returnAsked ? 'loan.askedBackShort' : 'loan.askBack')}</button>` : ''}`
+      ${it.loan ? `${it.loan.mine ? `<button type="button" class="btn" data-giveback="${it.copyId}">${t('loan.returned')}</button>` : ''}${it.loan.borrower ? `<button type="button" class="btn alt" data-askback="${it.loan.id}"${it.loan.returnAsked ? ' disabled' : ''}>${t(it.loan.returnAsked ? 'loan.askedBackShort' : 'loan.askBack')}</button>` : it.loan.mine ? `<button type="button" class="btn alt" data-editloan="${it.copyId}">${t('loan.edit')}</button>` : ''}`
     : `<button type="button" class="btn alt" data-lend="${it.copyId}">${t('loan.lend')}</button>`}</div>
     <div class="bbar"><button type="button" class="btn alt sm pill${read ? ' on' : ''}" data-read="${it.copyId}" aria-pressed="${read}">${read ? '✓ ' : ''}${t(read ? 'read.label' : 'read.mark')}</button>
       <button type="button" class="lnk" id="b-sum" aria-expanded="${bookOpen.blurb}" aria-controls="b-blurb">${t('lib.blurb.open')}</button>

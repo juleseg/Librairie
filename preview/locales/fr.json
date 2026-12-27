@@ -251,8 +251,8 @@
   "note.loan_returned": "{name} a bien récupéré « {book} ».",
   "note.announcement": "Message :",
   "loan.lend": "Prêter",
-  "loan.name": "Son prénom",
-  "loan.namePh": "Prénom",
+  "loan.name": "Son nom",
+  "loan.namePh": "Prénom ou nom",
   "loan.date": "Date du prêt",
   "loan.submit": "Prêter le livre",
   "loan.lentToast": "Prêté à {name}.",
@@ -276,7 +276,7 @@
   "err.too_soon": "Tu as déjà demandé le retour aujourd'hui.",
   "err.no_account": "Cette personne n'a pas de compte : impossible de la prévenir.",
   "err.bad_date": "Date de prêt invalide.",
-  "err.lend_who": "Écris un prénom.",
+  "err.lend_who": "Écris un nom.",
   "about.share": "Partager l'appli",
   "about.open": "À propos de l'appli",
   "about.shareText": "Ma bibliothèque en images : je scanne mes livres, je sais où ils sont rangés et je peux les prêter. Essaie Librairie :",
@@ -469,6 +469,11 @@
   "friends.unask": "Annuler la demande",
   "friends.unasked": "Demande annulée.",
   "loan.who": "Prêter à qui ?",
-  "loan.other": "Quelqu'un d'autre",
-  "loan.at": "chez {name} depuis le {date}"
+  "loan.other": "Quelqu'un hors de l'appli",
+  "loan.at": "chez {name} depuis le {date}",
+  "loan.otherHelp": "Cette personne n'a rien à installer et ne reçoit rien.",
+  "loan.note": "Note (facultatif)",
+  "loan.edit": "Modifier le prêt",
+  "loan.edited": "Prêt modifié.",
+  "loan.lentSince": "Prêté depuis le {date}"
 }

@@ -201,6 +201,8 @@ Ce que voit un ami : les bibliothèques dont l'autre est **propriétaire**, sauf
 
 Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `friend_shelves`, `friend_books`, `lend_copy`, `return_loan`, `ask_return` (une fois par jour au plus), `library_loans`, `my_borrowed`, `request_loan`, `my_loan_requests`, `answer_loan_request`, `my_notifications`, `unread_count`, `mark_notifications_read`, `my_reads`, `set_read`. Administration : `admin_users` (chiffres seulement, jamais la liste des livres d'un compte), `admin_stats`, `admin_announce` (notification à tous les comptes).
 
+Depuis 0.25.0 (migration `20261227220000`, test `db/tests/18_loans_outside.sql`) : `loans.note` (500 caractères, prêts hors appli seulement), `lend_copy(…, p_note)`, `update_loan(prêt, nom, note)`, `my_loan_names()` ; `library_loans` renvoie aussi `note` et `can_manage`. Pour un prêt hors appli (`borrower` null), `private.manages_loan` limite le nom, la note, la correction et le retour à la personne à qui est le livre (`copies.added_by`) et à celle qui a noté le prêt (`lender`).
+
 ## Pseudo et code ami (0.12.0, migration `20261220160000`)
 
 `profiles` : un code ami par compte (8 caractères sans 0/O/1/I/L, créé au premier appel de `my_profile`) et un pseudo facultatif (`set_username`, 3 à 20 caractères `[a-z0-9_.]`), tous deux uniques. `add_friend` accepte un e-mail, un pseudo ou un code ; par pseudo ou code, `user_not_found` si personne ne l'a. `friendships.addressee_email` est vide pour une demande par pseudo ou code ; `my_friends` ne renvoie l'e-mail que pour une demande que l'on a faite soi-même par e-mail.
