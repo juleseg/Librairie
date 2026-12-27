@@ -3,54 +3,55 @@ import { repo } from './data/repo.js';
 import { app, esc } from './ui/dom.js';
 import { renderLogin, renderSignup, renderVerify, renderForgot, renderReset } from './ui/auth.js';
 import { renderLib } from './ui/lib.js';
-import { renderShare } from './ui/share.js';
 import { renderInvite } from './ui/invite.js';
 import { renderInstall } from './ui/install.js';
 import { initPwa, isStandalone, platform } from './pwa.js';
 import { mustInstall } from './domain/install.js';
-import { parseInviteToken, pickActive } from './domain/sharing.js';
+import { isLinkCode, parseInvite } from './domain/sharing.js';
 import { takeSsoError, takeSsoReturn } from './sso.js';
 
 const screens = { login: renderLogin, signup: renderSignup, verify: renderVerify, forgot: renderForgot, reset: renderReset, install: renderInstall };
 let current = { name: 'login', data: {} };
 
-// Librairie active (étape 8) et invitation en attente (lien ouvert avant la connexion).
+// Invitation en attente (lien ouvert avant la connexion), et si la personne a déjà dit oui.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* stockage indisponible */ } },
 };
-const ACTIVE = 'activeLibrary';
 const INVITE = 'pendingInvite';
+const ACCEPTED = 'pendingInviteAccepted';
 
 const ctx = {
   libraries: [],
-  pendingInvite: () => store.get(INVITE),
-  clearInvite() { store.set(INVITE, null); },
-  go(name, data = {}) { document.body.classList.remove('in'); current = { name, data }; screens[name](ctx, data); },
-  async onLoggedIn() { await showHome(); },
-  // Recharge la liste des librairies et ouvre l'accueil (après avoir rejoint ou quitté une librairie).
-  async reloadHome(activeId) { if (activeId) store.set(ACTIVE, activeId); await showHome(); },
-  setActive(id) {
-    const lib = ctx.libraries.find((l) => l.id === id);
-    if (!lib) return;
-    store.set(ACTIVE, id);
-    ctx.openHome(lib);
+  logged: false,
+  gated: false,      // téléphone sans l'appli installée : seule l'invitation s'ouvre dans le navigateur (D-040, D-042)
+  clearInvite() { store.set(INVITE, null); store.set(ACCEPTED, null); },
+  acceptLater() { store.set(ACCEPTED, '1'); },
+  // Fin de l'écran d'invitation : ma maison, l'installation sur téléphone, ou la connexion.
+  leaveInvite() {
+    if (ctx.gated) return ctx.go('install');
+    return ctx.logged ? showHome() : ctx.go('login');
   },
-  openHome(lib, opts) { current = { name: 'home', data: lib }; return renderLib(ctx, lib, opts); },
-  openShare(lib) { document.body.classList.remove('in'); current = { name: 'share', data: lib }; return renderShare(ctx, lib); },
-  openInvite(token) { document.body.classList.remove('in'); current = { name: 'invite', data: token }; return renderInvite(ctx, token); },
+  go(name, data = {}) {
+    if (name === 'login') ctx.logged = false;
+    document.body.classList.remove('in'); current = { name, data }; screens[name](ctx, data);
+  },
+  async onLoggedIn() { ctx.logged = true; await showHome(); },
+  openInvite(token, opts) { store.set(INVITE, token); current = { name: 'invite', data: token }; return renderInvite(ctx, token, opts); },
 };
 
 async function showHome() {
+  document.body.classList.remove('in');
   app().innerHTML = `<p>${t('common.loading')}</p>`;
   try {
     // Après chaque connexion : ensure_personal_library(nom) puis la liste de mes librairies.
     ctx.libraries = await repo.loadLibraries(t('home.defaultLibraryName'));
-    const lib = pickActive(ctx.libraries, store.get(ACTIVE));
+    // Ma librairie ; celles où je range avec des amis s'affichent dans « Ma maison ».
+    const lib = ctx.libraries.find((l) => l.isPersonal) || ctx.libraries[0];
     if (!lib) throw Object.assign(new Error('aucune librairie'), { code: 'unknown' });
-    store.set(ACTIVE, lib.id);
     const token = store.get(INVITE);
-    if (token) return ctx.openInvite(token);
+    if (token) return await ctx.openInvite(token, { accepted: store.get(ACCEPTED) === '1' });
+    if (ctx.gated) return ctx.go('install');
     current = { name: 'home', data: lib };
     await renderLib(ctx, lib, { reload: true });
   } catch (e) {
@@ -69,7 +70,6 @@ function rerender() {
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
   if (current.name === 'home') renderLib(ctx, current.data);
-  else if (current.name === 'share') renderShare(ctx, current.data, { cached: true });
   else if (current.name === 'invite') renderInvite(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
 }
@@ -92,8 +92,9 @@ function showPreviewBanner() {
 async function start() {
   initPwa();
   // Lien d'invitation : on garde le jeton jusqu'à la connexion, et on le retire de l'adresse.
-  const token = parseInviteToken(location.search);
+  const token = parseInvite(location.search);
   if (token) {
+    if (token !== store.get(INVITE)) store.set(ACCEPTED, null);
     store.set(INVITE, token);
     history.replaceState(null, '', location.pathname + location.hash);
   }
@@ -107,12 +108,13 @@ async function start() {
   sel.onchange = async () => { await setLang(sel.value, { remember: true }); rerender(); };
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
-  // Téléphone ou tablette : l'appli installée seulement (D-040).
-  if (mustInstall({ platform: platform(), standalone: isStandalone(), ssoReturn })) {
-    ctx.go('install', { invited: !!store.get(INVITE) });
-    return;
-  }
-  if (await repo.hasSession()) await showHome();
+  // Téléphone ou tablette : l'appli installée seulement (D-040), sauf pour répondre à un lien d'invitation.
+  ctx.gated = mustInstall({ platform: platform(), standalone: isStandalone(), ssoReturn });
+  const pending = store.get(INVITE);
+  if (ctx.gated && !isLinkCode(pending)) return ctx.go('install', { invited: !!pending });
+  ctx.logged = await repo.hasSession();
+  if (ctx.logged) await showHome();
+  else if (isLinkCode(pending) && store.get(ACCEPTED) !== '1' && !ssoError) await ctx.openInvite(pending);
   else ctx.go('login', ssoError ? { ssoError } : {});
 }
 

@@ -1,26 +1,41 @@
-// Partage (étape 8) : logique pure, sans accès aux données ni au DOM.
-
+// Règles du partage (0.24.0), sans réseau ni écran : testées par tests/sharing.test.mjs.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CODE = /^[A-HJ-NP-Z2-9]{10}$/;
 
-// « ?invite=<jeton> » dans l'adresse → jeton (uuid en minuscules), sinon null.
-export function parseInviteToken(search) {
-  const raw = new URLSearchParams(String(search ?? '')).get('invite');
-  return raw && UUID.test(raw.trim()) ? raw.trim().toLowerCase() : null;
+export const LINK_DAYS = 7;   // validité d'un lien (comme la base)
+
+// Code d'un lien d'invitation (10 caractères, sans 0, O, 1 ni I), tel quel ou dans un lien collé ; sinon null.
+export function parseLinkCode(text) {
+  const s = String(text ?? '').trim();
+  const code = (/(?:\/i\/|[?&]i=)([A-Za-z0-9]+)/.exec(s)?.[1] ?? s.replace(/[\s-]/g, '')).toUpperCase();
+  return CODE.test(code) ? code : null;
 }
 
-// Lien à partager : même adresse que l'appli ouverte (racine ou preview/), sans index.html ni paramètres.
-export function inviteLink({ origin, pathname }, token) {
-  const dir = String(pathname || '/').replace(/[^/]*$/, '');
-  return `${origin}${dir}?invite=${encodeURIComponent(token)}`;
+// Invitation dans l'adresse de la page : ?i=<code> (lien) ou ?invite=<uuid> (ancienne invitation par e-mail).
+export function parseInvite(search) {
+  const q = new URLSearchParams(search ?? '');
+  const old = q.get('invite') || '';
+  return parseLinkCode(q.get('i')) || (UUID.test(old) ? old.toLowerCase() : null);
+}
+export const isLinkCode = (token) => CODE.test(token || '');
+
+// Lien à envoyer. Sur le serveur : /i/CODE (raccourci du Caddyfile) ; ailleurs, ou dans /preview/ : ?i=CODE.
+export function shareLink({ origin, pathname }, code, short = true) {
+  const base = pathname.replace(/index\.html$/, '');
+  return short && base === '/' ? `${origin}/i/${code}` : `${origin}${base}?i=${code}`;
 }
 
-// Librairie active : celle mémorisée si elle est encore dans la liste, sinon la personnelle, sinon la première.
-// Les lieux partagés (meubles partagés, 0.17.0) ne sont jamais la librairie active : ils s'affichent avec elle.
-export function pickActive(libraries = [], savedId = null) {
-  const own = libraries.filter((l) => !l.sharedSpace);
-  const list = own.length ? own : libraries;
-  return list.find((l) => l.id === savedId)
-    || list.find((l) => l.isPersonal)
-    || list[0]
-    || null;
+// Personnes d'un meuble (cabinet : { id, libId }) ou d'une maison (cabinet null), d'après my_sharing().
+// null si ce n'est pas partagé. guests : tout le monde sauf le propriétaire ; others : tout le monde sauf moi.
+export function shareInfo(rows, me, libId, cabinetId = null) {
+  const own = rows.filter((r) => r.libraryId === libId && r.cabinetId === cabinetId);
+  const list = own.length ? own : rows.filter((r) => r.libraryId === libId && !r.cabinetId);
+  if (!list.length) return null;
+  const { host, hostName } = list[0];
+  const people = list.map((r) => ({ userId: r.userId, name: r.name, whole: r.whole }));
+  return {
+    host, hostName, mine: host === me, whole: people.some((p) => p.userId === me && p.whole),
+    guests: people.filter((p) => p.userId !== host),
+    others: people.filter((p) => p.userId !== me).sort((a, b) => (b.userId === host) - (a.userId === host)),
+  };
 }

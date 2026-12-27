@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.24.0 — 27 décembre 2026 (partage et interface simplifiés, D-042)
+
+- **Partager** : toute la maison ou un meuble, rien d'autre. Un bouton « Partager » sur chaque meuble et en bas de Ma maison, un interrupteur par ami. « Partager » = ranger, scanner et prêter ensemble ; chacun garde ses livres. Un meuble partagé avec quelqu'un n'ouvre plus les autres meubles du même groupe.
+- **Un lien à envoyer** : `/i/CODE`, valable une fois, 7 jours, sans adresse e-mail à taper. La personne voit qui l'invite et à quoi avant de créer son compte ; accepter rend amis et active le partage. Sur téléphone, ce lien s'ouvre dans le navigateur, puis l'installation est proposée (exception à D-040).
+- **Arrêter** : par le propriétaire ou par l'invité (« Ne plus ranger ici »). Les livres de celui qui part retournent chez lui, dans « À ranger ». Retirer un ami arrête aussi les partages.
+- **Ma maison** : recherche et réglages sur la même page (plus d'onglet Chercher) ; les meubles des autres sont regroupés sous « Chez X ». **Meuble** : étagères à plat, un « + » par étagère, un menu « … » (renommer, étagères, trier par auteur ou titre, cacher, supprimer). **Fiche livre** : Déplacer et Prêter d'abord, le reste derrière « … ».
+- **Amis** : une ligne par ami avec ce qu'on partage, les demandes en haut, un seul bouton « Inviter un ami ». Chez un ami : ses couvertures, sans ses meubles.
+- Retirés : partage par pièce, liste « Nouveautés » des amis, effet carrousel des étagères, réglage « titre sous le livre ».
+- Migration `20261227100000_simple_sharing.sql` (NAS seulement), test `db/tests/17_simple_sharing.sql`, `preview/tests/sharing.test.mjs` refait. Les anciennes fonctions gardent leur signature. Contrat du dashboard inchangé.
+- Cache de l'appli en `librairie-v26`.
+
 ## 0.23.0 — 23 décembre 2026 (scan plus fluide : flash, mise au point, ISBN-10 = ISBN-13)
 
 - **Flash** : bouton dans l'image de la caméra, s'il existe sur l'appareil. Il reste allumé d'un livre à l'autre et s'éteint en quittant le scanner.

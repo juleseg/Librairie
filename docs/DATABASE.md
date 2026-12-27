@@ -228,3 +228,11 @@ Fonctions : `add_friend`, `my_friends`, `answer_friend`, `remove_friend`, `frien
 - `my_libraries()` renvoie aussi `shared_space` et `shared_with` (noms des autres membres). Le front affiche les lieux partagés fusionnés dans « Ma maison », jamais comme librairie active.
 - Test `db/tests/11_shared_cabinets.sql` (comptes a, b et D ami de B seulement).
 
+## Partage simplifié (0.24.0, migration `20261227100000`)
+
+- `share_with(p_friend, p_cabinet)` et `stop_sharing(p_user, p_cabinet)` : réservés au propriétaire ; `p_cabinet` null = toute la maison. `leave_sharing(p_host, p_cabinet)` : l'invité part. `my_sharing()` : une ligne par personne et par maison (`cabinet_id` null) ou meuble partagé à part.
+- `private.settle_cabinet(meuble, personnes)` place un meuble là où exactement ces personnes le voient : la maison du propriétaire ou un lieu partagé qui a ces membres-là. Les livres de ceux qui partent retournent chez eux, sans étagère.
+- `share_cabinet`, `unshare_cabinet` et `remove_friend` : mêmes signatures, nouvelles règles ; `remove_friend` arrête aussi les partages.
+- `share_links` : liens d'invitation, sans accès direct (RLS sans politique). `create_share_link(p_scope, p_cabinet)` (`friend`, `home` ou `cabinet` ; 50 par jour) renvoie un code de 10 caractères ; `share_link_info(p_code)` est lisible sans compte (nom de l'invitant, meuble, quelques couvertures, état) ; `accept_share_link(p_code)` crée l'amitié et le partage, une seule fois, pendant 7 jours. Notification `link_accepted`.
+- Test `db/tests/17_simple_sharing.sql`.
+

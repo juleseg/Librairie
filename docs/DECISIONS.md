@@ -218,6 +218,12 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Garde-fous choisis : seul un compte qui a le livre peut corriger sa fiche ; les catalogues ne remplissent que les champs vides, une seule fois ; historique complet dans `private.book_edits` pour revenir en arrière.
 - Conséquence : un livre sans ISBN (souvent d'avant 1970) ne peut plus être ajouté.
 
+### D-042 — Partage simplifié : la maison ou un meuble, par un lien
+- Décision (Jules, 27/12/2026, après une maquette) : on partage toute la maison ou un meuble ; sans rien partager, les amis voient mes livres sans pouvoir y toucher ; on invite par un lien valable une fois ; toute l'interface est réduite à deux onglets et le scanner.
+- Seul le propriétaire règle le partage d'un meuble ; un invité peut partir. Un meuble est vu exactement par les personnes choisies pour lui.
+- Exception de plus à D-040 : un lien d'invitation s'ouvre dans le navigateur du téléphone (voir, créer son compte, accepter), puis l'installation est demandée.
+- Conséquence : le lien suffit pour entrer, sans vérifier l'adresse e-mail (remplace l'invitation par e-mail de l'étape 8, dont les anciens liens marchent encore) ; d'où l'usage unique et les 7 jours.
+
 ## Propositions à valider
 
 Aucune en attente.
