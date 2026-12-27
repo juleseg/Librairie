@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.25.0 — 27 décembre 2026 (prêts à quelqu'un hors de l'appli, ticket 4)
+
+- **Prêter à « Quelqu'un hors de l'appli »** : un nom, la date, et maintenant une note facultative. Les noms déjà saisis sont proposés. La personne n'a pas de compte et ne reçoit rien.
+- **« Modifier le prêt »** sur la fiche du livre : corriger le nom ou la note tant que le livre n'est pas rendu.
+- **Vie privée** : le nom et la note ne sont lisibles que par la personne à qui est le livre et par celle qui a noté le prêt. Les autres personnes d'un meuble partagé voient « Prêté depuis le … » ; un ami voit seulement « Prêté ». Mêmes personnes pour corriger ou marquer rendu, contrôle fait par la base.
+- Les prêts entre amis, les demandes et les notifications ne changent pas.
+- Migration `20261227220000_loans_outside.sql` (NAS seulement, ajoute sans modifier les prêts existants), test `db/tests/18_loans_outside.sql`. `admin_stats.open_loans` et `admin_users.loans` comptent les prêts hors appli, comme avant.
+- Cache de l'appli en `librairie-v27`.
+
 ## 0.24.0 — 27 décembre 2026 (partage et interface simplifiés, D-042)
 
 - **Partager** : toute la maison ou un meuble, rien d'autre. Un bouton « Partager » sur chaque meuble et en bas de Ma maison, un interrupteur par ami. « Partager » = ranger, scanner et prêter ensemble ; chacun garde ses livres. Un meuble partagé avec quelqu'un n'ouvre plus les autres meubles du même groupe.

@@ -245,9 +245,14 @@ export const repo = {
   }),
   libraryLoans: (libraryId) => wrap(async () => ((await neon.rpc('library_loans', { p_library_id: libraryId })) || []).map((l) => ({
     id: l.loan_id, copyId: l.copy_id, borrower: l.borrower, name: l.borrower_name, lentOn: l.lent_on, returnAsked: l.return_asked,
+    // Prêt hors appli noté par quelqu'un d'autre sur son livre (meuble partagé) : nom et note absents.
+    note: l.note || null, mine: l.can_manage !== false,
   }))),
-  lendCopy: (copyId, { friendId = null, name = null, date = null } = {}) => wrap(() =>
-    neon.rpc('lend_copy', { p_copy_id: copyId, p_friend: friendId, p_name: name, p_date: date })),
+  lendCopy: (copyId, { friendId = null, name = null, date = null, note = null } = {}) => wrap(() =>
+    neon.rpc('lend_copy', { p_copy_id: copyId, p_friend: friendId, p_name: name, p_date: date, p_note: note })),
+  updateLoan: (loanId, { name, note = null }) => wrap(() => neon.rpc('update_loan', { p_loan_id: loanId, p_name: name, p_note: note })),
+  // Noms déjà saisis pour des prêts hors appli, le plus récent d'abord.
+  loanNames: () => wrap(async () => ((await neon.rpc('my_loan_names', {})) || []).map((n) => n.name)),
   returnLoan: (loanId) => wrap(() => neon.rpc('return_loan', { p_loan_id: loanId })),
   askReturn: (loanId, message = null) => wrap(() => neon.rpc('ask_return', { p_loan_id: loanId, p_message: message })),
   myBorrowed: () => wrap(async () => ((await neon.rpc('my_borrowed', {})) || []).map((l) => ({

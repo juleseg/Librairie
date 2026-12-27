@@ -146,6 +146,11 @@ export function createLibrary(lib, spaces = []) {
       await repo.lendCopy(copyId, who);
       await L.reloadLoans();
     },
+    // Corriger le nom ou la note d'un prêt hors appli.
+    async updateLoan(copyId, who) {
+      await repo.updateLoan(L.item(copyId).loan.id, who);
+      await L.reloadLoans();
+    },
     async giveBack(copyId) {
       const it = L.item(copyId);
       await repo.returnLoan(it.loan.id);

@@ -8,7 +8,7 @@ import { pushSupported, pushState, pushDismissed, dismissPush, enablePush } from
 import { cover } from './cover.js';
 import { parseLinkCode } from '../domain/sharing.js';
 import { openLink } from './sharing.js';
-import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, ICON, avatar, count, names, rowSwitch, rowBtn, setTitle, reloadSpaces, refreshQuietly, openInvite } from './lib.js';
+import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, where, ICON, avatar, count, names, rowSwitch, rowBtn, setTitle, reloadSpaces, refreshQuietly, openInvite, openBook } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 // Ce que montre l'onglet : rechargé à chaque ouverture, gardé pour les vues suivantes.
@@ -102,8 +102,8 @@ export async function friendsView(opts = {}) {
   // Prêts : ce que j'ai prêté, puis ce qu'on m'a prêté et ce que j'ai demandé.
   const row = (b, sub, btn = '') => `<div class="rw"><span class="c">${cover(b, 'sm')}</span><span class="tx"><b>${esc(b.title)}</b><i>${esc(sub)}</i></span>${btn}</div>`;
   if (lent.length) {
-    h += `<h3 class="ttl">${t('friends.lent')}</h3><div class="grp out">${lent.map((it) => `<div class="rw"><button type="button" class="in" data-open="${it.copyId}"><span class="c">${cover(it.book, 'sm')}</span><span class="tx"><b>${esc(it.book.title)}</b><i>${esc(t('loan.at', { name: it.loan.name, date: day(it.loan.lentOn) }))}</i></span></button>
-      <button type="button" class="btn alt sm" data-giveback="${it.copyId}">${t('loan.returned')}</button></div>`).join('')}</div>`;
+    h += `<h3 class="ttl">${t('friends.lent')}</h3><div class="grp out">${lent.map((it) => `<div class="rw"><button type="button" class="in" data-open="${it.copyId}"><span class="c">${cover(it.book, 'sm')}</span><span class="tx"><b>${esc(it.book.title)}</b><i>${esc(it.loan.name ? t('loan.at', { name: it.loan.name, date: day(it.loan.lentOn) }) : where(it))}</i></span></button>
+      ${it.loan.mine ? `<button type="button" class="btn alt sm" data-giveback="${it.copyId}">${t('loan.returned')}</button>` : ''}</div>`).join('')}</div>`;
   }
   if (F.borrowed.length || askOut.length) {
     h += `<h3 class="ttl">${t('friends.borrowed')}</h3><div class="grp out">${F.borrowed.map((b) => row(b.book, t('loan.borrowedFrom', { name: b.lenderName, date: day(b.lentOn) }))).join('')}
@@ -256,11 +256,32 @@ export async function openLend(copyId, other = false) {
       <button type="button" class="btn alt wide" data-lendother="${copyId}">${t('loan.other')}</button>`);
     return;
   }
-  openSheet(`<h2>${t('loan.who')}</h2><form id="f-lend" data-copy="${copyId}" novalidate>
-    <label class="fld">${t('loan.name')}<input id="fl-name" maxlength="100" autocomplete="off" placeholder="${esc(t('loan.namePh'))}"></label>
+  openSheet(`<h2>${t('loan.who')}</h2><p class="hint">${t('loan.otherHelp')}</p><form id="f-lend" data-copy="${copyId}" novalidate>
+    ${nameField()}
     <label class="fld">${t('loan.date')}<input id="fl-date" type="date" value="${today()}" max="${today()}"></label>
+    ${noteField()}
     <p class="err" id="f-err" hidden></p><button type="submit" class="btn wide">${t('loan.submit')}</button></form>`);
+  fillLoanNames();
   setTimeout(() => $('#fl-name')?.focus(), 50);
+}
+// Prêt hors appli : la personne n'a pas de compte et ne reçoit rien ; son nom et la note restent privés.
+const nameField = (name = '') => `<label class="fld">${t('loan.name')}<input id="fl-name" maxlength="100" autocomplete="off" list="fl-names" placeholder="${esc(t('loan.namePh'))}" value="${esc(name)}"></label><datalist id="fl-names"></datalist>`;
+const noteField = (note = '') => `<label class="fld">${t('loan.note')}<textarea id="fl-note" rows="2" maxlength="500">${esc(note)}</textarea></label>`;
+// Noms déjà saisis, proposés pendant la saisie. Sans réseau : pas de suggestion, le formulaire reste utilisable.
+function fillLoanNames() {
+  repo.loanNames().then((list) => {
+    const box = $('#fl-names');
+    if (box) box.innerHTML = list.map((n) => `<option value="${esc(n)}"></option>`).join('');
+  }, () => {});
+}
+function openEditLoan(copyId) {
+  const it = L.item(copyId);
+  if (!it?.loan) return;
+  openSheet(`<h2>${t('loan.edit')}</h2><form id="f-loan" data-copy="${copyId}" novalidate>
+    ${nameField(it.loan.name || '')}
+    ${noteField(it.loan.note || '')}
+    <p class="err" id="f-err" hidden></p><div class="row2"><button type="submit" class="btn">${t('structure.save')}</button><button type="button" class="btn alt" data-open="${copyId}">${t('book.cancel')}</button></div></form>`);
+  fillLoanNames();
 }
 function lend(copyId, who, onError) {
   const it = L.item(copyId);
@@ -323,6 +344,7 @@ export function friendsClick(tg) {
   }
   if (d.lendto) { tg.disabled = true; lend(d.copyid, { friendId: d.lendto }, (e) => { tg.disabled = false; toastError(e); }); return true; }
   if (d.lendother) { openLend(d.lendother, true); return true; }
+  if (d.editloan) { openEditLoan(d.editloan); return true; }
   if (d.fyes || d.fno) {
     act(tg, () => repo.answerFriend(d.fyes || d.fno, !!d.fyes), d.fyes ? t('friends.accepted') : null);
     return true;
@@ -410,7 +432,18 @@ export function friendsSubmit(form) {
     const name = $('#fl-name').value.trim();
     if (!name) { err({ code: 'lend_who' }); return true; }
     btn.disabled = true;
-    lend(form.dataset.copy, { name, date: $('#fl-date').value || null }, (e) => { btn.disabled = false; err(e); });
+    lend(form.dataset.copy, { name, date: $('#fl-date').value || null, note: $('#fl-note').value.trim() || null }, (e) => { btn.disabled = false; err(e); });
+    return true;
+  }
+  if (form.id === 'f-loan') {
+    const name = $('#fl-name').value.trim();
+    if (!name) { err({ code: 'lend_who' }); return true; }
+    btn.disabled = true;
+    L.updateLoan(form.dataset.copy, { name, note: $('#fl-note').value.trim() || null }).then(() => {
+      render();
+      openBook(form.dataset.copy);
+      toast(t('loan.edited'));
+    }, (e) => { btn.disabled = false; err(e); });
     return true;
   }
   return false;
