@@ -79,8 +79,8 @@ librairie-virtuelle/
 │  │  ├─ placement.js      premier emplacement libre
 │  │  ├─ shelves.js        nombre d'étagères (1 à 30), retrait des dernières étagères vides
 │  │  ├─ books.js          Mes livres : lignes, recherche, filtre, pages de 50
-│  │  └─ sharing.js        lien d'invitation, librairie active
-│  └─ ui/scan.js        page Scanner et confirmation ; ui/books.js : Mes livres ; ui/cover.js : couverture ; ui/share.js : Partager ; ui/invite.js : invitation reçue
+│  │  └─ sharing.js        liens d'invitation, qui partage quoi
+│  └─ ui/scan.js        page Scanner et confirmation ; ui/books.js : Mes livres ; ui/cover.js : couverture ; ui/sharing.js : Partager ; ui/invite.js : invitation reçue
 ├─ locales/
 │  ├─ fr.json
 │  └─ en.json

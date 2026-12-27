@@ -77,6 +77,7 @@ export function renderSignup(ctx) {
     <form id="f">${emailField()}${passField(t('field.password'), 'new-password')}
     <button type="submit">${t('signup.submit')}</button></form>
     <div class="stack"><button class="secondary" id="toLogin">${t('signup.toLogin')}</button></div>`;
+  if (hasInvite()) showMessage('ok', t('invite.signupHint'));
   const f = app().querySelector('#f');
   f.onsubmit = (ev) => {
     ev.preventDefault();

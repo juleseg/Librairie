@@ -25,6 +25,12 @@
 		respond 404
 	}
 
+	# Lien d'invitation court (0.24.0) : /i/CODE ouvre l'appli avec l'invitation.
+	@invite path_regexp code ^/i/([A-Za-z0-9]+)/?$
+	handle @invite {
+		redir * /?i={re.code.1} 302
+	}
+
 	handle {
 		root * {$APP_ROOT:/srv/app}
 		# Toujours revalider : une mise à jour du dépôt est vue tout de suite (comme sur GitHub Pages).

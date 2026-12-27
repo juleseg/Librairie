@@ -16,7 +16,8 @@ const TEXT = {
     return_request: (n, b) => `${n} aimerait récupérer « ${b} ».`,
     loan_new: (n, b) => `${n} t'a prêté « ${b} ».`,
     loan_returned: (n, b) => `${n} a bien récupéré « ${b} ».`,
-    shared_with_you: (n, b, w) => `${n} partage « ${w} » avec toi.`,
+    shared_with_you: (n, b, w) => (w ? `${n} partage « ${w} » avec toi.` : `${n} partage toute sa maison avec toi.`),
+    link_accepted: (n, b, w) => (w ? `${n} a accepté ton invitation : vous rangez « ${w} » ensemble.` : `${n} a accepté ton invitation.`),
     lent_your_book: (n, b, w) => `${n} a prêté ton livre « ${b} » à ${w}.`,
     book_found: (n, b) => `Bonne nouvelle : « ${b} » a été retrouvé. S'il n'était pas déjà chez toi, il t'attend dans « À ranger ».`,
     announcement: () => 'Message de Librairie',
@@ -31,7 +32,8 @@ const TEXT = {
     return_request: (n, b) => `${n} would like “${b}” back.`,
     loan_new: (n, b) => `${n} lent you “${b}”.`,
     loan_returned: (n, b) => `${n} got “${b}” back.`,
-    shared_with_you: (n, b, w) => `${n} shares “${w}” with you.`,
+    shared_with_you: (n, b, w) => (w ? `${n} shares “${w}” with you.` : `${n} shares their whole home with you.`),
+    link_accepted: (n, b, w) => (w ? `${n} accepted your invitation: you now shelve “${w}” together.` : `${n} accepted your invitation.`),
     lent_your_book: (n, b, w) => `${n} lent your book “${b}” to ${w}.`,
     book_found: (n, b) => `Good news: “${b}” was found. If you didn't already have it, it's waiting in “To shelve”.`,
     announcement: () => 'Message from Librairie',
@@ -43,8 +45,8 @@ export function compose(n, lang) {
   const T = TEXT[lang] || TEXT.fr;
   const line = (T[n.kind] || T.announcement)(n.actor_name || T.someone, n.book_title || T.book, n.message || '');
   if (n.kind === 'announcement') return { title: line, body: n.message || '' };
-  // Meuble partagé, livre prêté par une autre : le message est déjà dans la phrase.
-  if (n.kind === 'shared_with_you' || n.kind === 'lent_your_book' || n.kind === 'book_found') return { title: 'Librairie', body: line };
+  // Partage, livre prêté par une autre : le message est déjà dans la phrase.
+  if (['shared_with_you', 'link_accepted', 'lent_your_book', 'book_found'].includes(n.kind)) return { title: 'Librairie', body: line };
   return { title: 'Librairie', body: n.message ? `${line}\n« ${n.message} »` : line };
 }
 

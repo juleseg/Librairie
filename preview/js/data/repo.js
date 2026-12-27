@@ -14,6 +14,9 @@ export function toCode(e) {
   if (/username_taken/.test(text)) return 'username_taken';
   if (/bad_username/.test(text)) return 'bad_username';
   if (/not_friend/.test(text)) return 'not_friend';
+  if (/link_invalid/.test(text)) return 'link_invalid';
+  if (/own_link/.test(text)) return 'own_link';
+  if (/not_host/.test(text)) return 'not_host';
   if (/self_friend/.test(text)) return 'self_friend';
   if (/already_lent/.test(text)) return 'already_lent';
   if (/already_asked/.test(text)) return 'already_asked';
@@ -21,7 +24,6 @@ export function toCode(e) {
   if (/no_account/.test(text)) return 'no_account';
   if (/bad_date/.test(text)) return 'bad_date';
   // Partage (étape 8) : messages à préfixe stable (migration 20261218100000). Avant « forbidden ».
-  if (/owner_cannot_leave/.test(text)) return 'owner_cannot_leave';
   if (/already_member/.test(text)) return 'already_member';
   if (/bad_email/.test(text)) return 'bad_email';
   if (/invitation_wrong_email/.test(text)) return 'invitation_wrong_email';
@@ -74,7 +76,6 @@ const KINDS = {
   cabinet: { table: 'cabinets' },
 };
 export const SHELF_WIDTH = { min: 1, max: 500, default: 80 };
-export const INVITE_DAYS = 14;   // validité d'une invitation (comme la base)
 export { SHELF_COUNT };
 
 const bad = (code) => Object.assign(new Error(code), { __code: code });
@@ -123,24 +124,24 @@ export const repo = {
       }));
     });
   },
-  renameLibrary: (id, name) => wrap(async () => {
-    touched(await neon.updateRow('libraries', id, { name: cleanName(name) }));
-  }),
   listMembers: (libraryId) => wrap(async () => ((await neon.rpc('library_members_list', { p_library_id: libraryId })) || [])
     .map((m) => ({ userId: m.user_id, name: m.name, email: m.email, role: m.role, isMe: !!m.is_me }))),
-  // Invitations encore valides (14 jours, D-033).
-  listInvitations: (libraryId) => wrap(async () => ((await neon.selectPendingInvitations(libraryId)) || [])
-    .filter((i) => Date.now() - Date.parse(i.created_at) < INVITE_DAYS * 864e5)),
-  // Renvoie le jeton du lien à partager (le même si une invitation valide existe déjà pour cette adresse).
-  createInvitation: (libraryId, email) => wrap(async () => {
-    const e = String(email ?? '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('bad_email');
-    return neon.rpc('create_invitation', { p_library_id: libraryId, p_email: e });
+  // Partage simplifié (0.24.0) : cabinetId null = toute la maison.
+  mySharing: () => wrap(async () => ((await neon.rpc('my_sharing', {})) || []).map((r) => ({
+    libraryId: r.library_id, cabinetId: r.cabinet_id || null, host: r.host, hostName: r.host_name, userId: r.user_id, name: r.name, whole: !!r.whole_home,
+  }))),
+  shareWith: (friendId, cabinetId = null) => wrap(() => neon.rpc('share_with', { p_friend: friendId, p_cabinet: cabinetId })),
+  stopSharing: (userId, cabinetId = null) => wrap(() => neon.rpc('stop_sharing', { p_user: userId, p_cabinet: cabinetId })),
+  leaveSharing: (hostId, cabinetId = null) => wrap(() => neon.rpc('leave_sharing', { p_host: hostId, p_cabinet: cabinetId })),
+  // Liens d'invitation : scope 'friend' | 'home' | 'cabinet'. Renvoie le code.
+  createShareLink: (scope, cabinetId = null) => wrap(() => neon.rpc('create_share_link', { p_scope: scope, p_cabinet: cabinetId })),
+  // Ce que montre un lien, avec ou sans compte (anon) ; null si le code n'existe pas.
+  shareLinkInfo: (code, { anon = false } = {}) => wrap(async () => {
+    const r = ((await (anon ? neon.anonRpc : neon.rpc)('share_link_info', { p_code: code })) || [])[0];
+    return r ? { scope: r.scope, host: r.host_name, cabinet: r.cabinet_name || '', state: r.state, books: Number(r.books) || 0, covers: r.covers || [] } : null;
   }),
-  revokeInvitation: (id) => wrap(async () => {
-    touched(await neon.updateRow('invitations', id, { status: 'revoked' }));
-  }),
-  // Ce que montre un lien : null si le lien n'existe pas.
+  acceptShareLink: (code) => wrap(() => neon.rpc('accept_share_link', { p_code: code })),
+  // Anciennes invitations par e-mail (encore valables 14 jours). Ce que montre un lien : null si le lien n'existe pas.
   invitationInfo: (token) => wrap(async () => {
     const r = ((await neon.rpc('invitation_info', { p_token: token })) || [])[0];
     return r ? { libraryId: r.library_id, libraryName: r.library_name, ownerName: r.owner_name, email: r.email, state: r.state, emailMatches: !!r.email_matches } : null;
@@ -149,9 +150,6 @@ export const repo = {
     .map((i) => ({ token: i.token, libraryId: i.library_id, libraryName: i.library_name, ownerName: i.owner_name }))),
   acceptInvitation: (token) => wrap(() => neon.rpc('accept_invitation', { p_token: token })),
   declineInvitation: (token) => wrap(() => neon.rpc('decline_invitation', { p_token: token })),
-  leaveLibrary: (libraryId) => wrap(() => neon.rpc('leave_library', { p_library_id: libraryId })),
-  removeMember: (libraryId, userId) => wrap(() => neon.rpc('remove_member', { p_library_id: libraryId, p_user_id: userId })),
-
   // Arbre complet de la librairie : pièces > armoires > étagères (+ nombre de livres par étagère).
   async loadStructure(libraryId) {
     return wrap(async () => {
@@ -231,10 +229,6 @@ export const repo = {
     const [shelves, books] = await Promise.all([neon.rpc('friend_shelves', { p_friend: userId }), neon.rpc('friend_books', { p_friend: userId })]);
     return { shelves: shelves || [], books: books || [] };
   }),
-  // Meubles partagés (0.17.0) : le meuble part dans un lieu partagé avec l'ami (ou en revient).
-  shareCabinet: (cabinetId, friendId) => wrap(() => neon.rpc('share_cabinet', { p_cabinet_id: cabinetId, p_friend: friendId })),
-  shareRoom: (roomId, friendId) => wrap(() => neon.rpc('share_room', { p_room_id: roomId, p_friend: friendId })),
-  unshareCabinet: (cabinetId) => wrap(() => neon.rpc('unshare_cabinet', { p_cabinet_id: cabinetId })),
   // Ranger un exemplaire sur une étagère d'une autre de mes librairies (meuble partagé).
   moveCopyTo: (copyId, libraryId, shelfId, position) => wrap(async () => {
     touched(await neon.updateRow('copies', copyId, { library_id: libraryId, shelf_id: shelfId || null, position: shelfId ? position : null }));

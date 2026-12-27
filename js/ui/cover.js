@@ -33,19 +33,11 @@ export function coverSrc(b) {
 // Livres dont aucune image n'a pu être chargée : dessinés directement ensuite.
 const broken = new Set();
 
-// size : 'sm' (listes), 'md' (étagère), 'lg' (fiche).
+// size : 'xs' (mini-étagères), 'sm' (listes), 'md' (étagère), 'lg' (fiche).
 export function cover(b, size = 'md') {
   const src = coverSrc(b);
   if (!src || broken.has(b.id)) return drawnCover(b, size);
   return `<div class="cv ${size}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-cover="${esc(b.id)}"></div>`;
-}
-
-// Tranche : le bord gauche de l'image de couverture, assombri, avec le titre.
-export function spineStyle(b) {
-  const src = coverSrc(b);
-  const base = `background-color:${colorFor(b.title)}`;
-  if (!src || broken.has(b.id)) return base;
-  return `${base};background-image:url('${esc(src)}');background-position:left center;background-size:auto 100%`;
 }
 
 // Livres connus de la page (pour redessiner une couverture cassée) : enregistrés par l'interface.
@@ -60,7 +52,7 @@ function fail(img) {
   const next = b.isbn ? olByIsbn(b.isbn) : null;
   if (next && img.src !== next && b.cover_url) { img.src = next; return; }
   broken.add(b.id);
-  const size = ['sm', 'md', 'lg'].find((s) => img.parentElement?.classList.contains(s)) || 'md';
+  const size = ['xs', 'sm', 'md', 'lg'].find((s) => img.parentElement?.classList.contains(s)) || 'md';
   img.parentElement.outerHTML = drawnCover(b, size);
   document.querySelectorAll(`[data-spine="${CSS.escape(b.id)}"]`).forEach((el) => { el.style.backgroundImage = 'none'; });
 }

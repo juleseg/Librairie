@@ -26,8 +26,13 @@ export const neon = {
   signOut: () => run(() => auth.signOut()),
   getSession: () => run(() => auth.getSession()),
   rpc: (fn, args) => run(() => client.rpc(fn, args)),
-  selectLibraries: () => run(() =>
-    client.from('libraries').select('id, name, created_at').order('created_at', { ascending: true })),
+  // Sans compte (lien d'invitation ouvert avant la connexion) : appel direct, le SDK exige une session.
+  async anonRpc(fn, args) {
+    const res = await fetch(`${DATA_API_URL}/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw Object.assign(new Error(body?.message || 'rpc'), { status: res.status, code: body?.code });
+    return body;
+  },
 
   // Rangement : pièces, armoires, étagères (la RLS ne renvoie que les lignes de mes librairies).
   selectRooms: (libraryId) => run(() =>
@@ -56,10 +61,6 @@ export const neon = {
       .order('created_at', { ascending: true }).range(0, 9999))),
   selectBooks: (bookIds) => run(() =>
     client.from('books').select(BOOK).in('id', bookIds).range(0, 9999)),
-  // Partage (étape 8) : invitations en attente d'une librairie (propriétaire seulement, par la RLS).
-  selectPendingInvitations: (libraryId) => run(() =>
-    client.from('invitations').select('id, email, token, created_at').eq('library_id', libraryId)
-      .eq('status', 'pending').order('created_at', { ascending: true })),
   // Écritures : renvoient la ligne (insert) ou la liste des lignes touchées (update, delete).
   // Une liste vide = rien n'a été touché (ligne absente ou non visible par la RLS).
   insertRow: (table, row) => run(() => client.from(table).insert(row).select('id').single()),

@@ -2,37 +2,41 @@
 // Chargé une fois à l'ouverture, puis tenu à jour après chaque écriture (qui passe toujours par repo.js).
 import { repo } from './repo.js';
 import { fetchDetails } from '../books/details.js';
+import { shareInfo } from '../domain/sharing.js';
 
 export const DEFAULT_SHELF_WIDTH = 80;   // la largeur n'est plus utilisée (épaisseur abandonnée), mais la base la demande
 
-// spaces : mes lieux partagés (meubles partagés avec des amis, 0.17.0), affichés avec la librairie.
-// Leurs pièces suivent les miennes dans L.rooms, marquées shared = { libId, with }.
+// spaces : toutes les autres librairies où je range (meubles partagés à part, maisons d'amis), affichées
+// avec la mienne : leurs pièces suivent les miennes dans L.rooms. Qui partage quoi : L.sharing.
 export function createLibrary(lib, spaces = []) {
   const libs = () => [lib, ...L.spaces];
   const pending = new Map();   // bookId → recherche en cours dans les catalogues
   let stopped = false;
-  const tag = (rooms, sp) => rooms.map((r) => ({ ...r, libId: sp ? sp.id : lib.id, shared: sp ? { libId: sp.id, with: sp.sharedWith } : null }));
+  const tag = (rooms, sp) => rooms.map((r) => ({ ...r, libId: sp ? sp.id : lib.id }));
   const L = {
     lib,
     spaces,
-    rooms: [],       // [{ id, name, libId, shared, cabinets: [{ id, name, roomId, shelves: [{ id, number }] }] }]
+    rooms: [],       // [{ id, name, libId, cabinets: [{ id, name, roomId, shelves: [{ id, number }] }] }]
     items: [],       // [{ copyId, libraryId, shelfId, position, createdAt, book, loan, hidden, addedBy }]  loan : prêt en cours ou null
     reads: new Map(), // bookId → date de lecture (« Lu », propre au compte)
-    people: new Map(), // userId → nom, pour les membres des lieux partagés (« À Oriane » sur la fiche)
+    people: new Map(), // userId → nom, pour ceux avec qui je range (« À Oriane » sur la fiche)
+    sharing: [],     // lignes de my_sharing()
     me: null,
 
     async load() {
       const all = libs();
-      const [parts, loans, reads, members] = await Promise.all([
+      const [parts, loans, reads, members, sharing] = await Promise.all([
         Promise.all(all.map((l) => repo.loadMyBooks(l.id))),
         // Prêts et « Lu » : facultatifs (une base pas encore à jour ne bloque pas l'appli).
         Promise.all(all.map((l) => repo.libraryLoans(l.id).catch(() => []))).then((x) => x.flat()),
         repo.myReads().catch(() => []),
-        Promise.all(L.spaces.map((sp) => repo.listMembers(sp.id).catch(() => []))).then((x) => x.flat()),
+        Promise.all(all.map((l) => repo.listMembers(l.id).catch(() => []))).then((x) => x.flat()),
+        repo.mySharing().catch(() => []),
       ]);
       const loanOf = new Map(loans.map((l) => [l.copyId, l]));
       L.people = new Map(members.map((m) => [m.userId, m.name]));
       L.me = members.find((m) => m.isMe)?.userId || L.me;
+      L.sharing = sharing;
       L.rooms = parts.flatMap((p, i) => tag(p.tree.rooms, i ? L.spaces[i - 1] : null));
       L.items = parts.flatMap((p, i) => {
         const byId = new Map(p.books.map((b) => [b.id, b]));
@@ -56,6 +60,17 @@ export function createLibrary(lib, spaces = []) {
     libOfShelf(shelfId) { return (shelfId && L.place(shelfId)?.room.libId) || lib.id; },
     // Livre ajouté par quelqu'un d'autre (meuble partagé) : son nom, sinon null.
     ownerName(it) { return it?.addedBy && L.me && it.addedBy !== L.me ? (L.people.get(it.addedBy) || null) : null; },
+
+    // Partage d'un meuble, ou de ma maison (sans argument) : voir shareInfo. null si rien n'est partagé.
+    shareOf(c) { return shareInfo(L.sharing, L.me, L.room(c.roomId)?.libId, c.id); },
+    homeShare() { return shareInfo(L.sharing, L.me, lib.id); },
+    isMine(c) { return L.shareOf(c)?.mine ?? L.room(c.roomId)?.libId === lib.id; },
+    // Un livre de quelqu'un d'autre ne se range que là où cette personne le voit aussi.
+    canHold(c, it) {
+      if (!it || !L.ownerName(it)) return true;
+      const sh = L.shareOf(c);
+      return !!sh && sh.others.some((p) => p.userId === it.addedBy);
+    },
 
     cabinets() { return L.rooms.flatMap((r) => r.cabinets); },
     cabinet(id) { return L.cabinets().find((c) => c.id === id) || null; },
@@ -200,7 +215,7 @@ export function createLibrary(lib, spaces = []) {
     },
     // Pièce où créer un meuble quand les pièces sont masquées : la première, créée au besoin.
     async defaultRoom(name) {
-      const own = L.rooms.find((r) => !r.shared);
+      const own = L.rooms.find((r) => r.libId === lib.id);
       if (own) return own.id;
       const id = await repo.createRoom(lib.id, { name });
       await L.reloadTree();

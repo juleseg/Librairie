@@ -20,7 +20,7 @@ Neon Auth accepte `localhost`, mais le CORS de la Data API non : en local, la co
 | `js/main.js` | démarrage et navigation |
 | `js/config.js` | URL publiques de Neon Auth et de la Data API |
 | `js/data/` | accès aux données : `repo.js` (porte d'entrée), `neon-repo.js` (seul fichier qui connaît Neon) |
-| `js/ui/` | un fichier par groupe d'écrans (`auth.js`, `home.js`, `structure.js`, `scan.js`, `books.js`, `share.js`, `invite.js`) |
+| `js/ui/` | un fichier par groupe d'écrans (`auth.js`, `home.js`, `structure.js`, `scan.js`, `books.js`, `sharing.js`, `invite.js`) |
 | `js/domain/` | logique pure testée : épaisseur, place libre, étagères, Mes livres |
 | `manifest.webmanifest`, `sw.js`, `icons/` | appli installable (PWA) |
 | `preview/` | version de test (même code + `tests/`) : https://juleseg.github.io/Librairie/preview/ |
