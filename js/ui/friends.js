@@ -6,7 +6,10 @@ import { t, getLang } from '../i18n.js';
 import { esc } from './dom.js';
 import { pushSupported, pushState, pushDismissed, dismissPush, enablePush } from '../push.js';
 import { cover } from './cover.js';
-import { parseLinkCode } from '../domain/sharing.js';
+import { LINK_DAYS, parseLinkCode, shareLink } from '../domain/sharing.js';
+import { nuageProfile } from '../sso.js';
+import { ON_SERVER } from '../config.js';
+import QR from './qrcode.js';
 import { openLink } from './sharing.js';
 import { L, S, go, render, openSheet, closeSheet, toast, toastError, errText, authorsText, shelfPath, where, ICON, avatar, count, names, rowSwitch, rowBtn, setTitle, reloadSpaces, refreshQuietly, openInvite, openBook } from './lib.js';
 
@@ -14,6 +17,8 @@ const $ = (s) => document.querySelector(s);
 // Ce que montre l'onglet : rechargé à chaque ouverture, gardé pour les vues suivantes.
 const F = { loaded: false, error: null, friends: [], requests: [], borrowed: [], notes: [] };
 let profile = null;
+// Code de profil affiché en haut de l'onglet : { code, link } ; link seulement pour un code nuagepean.
+let myCode = null;
 // Livres de l'ami ouvert : { userId, name, books: [] | null pendant le chargement, error }
 let FL = null;
 
@@ -52,6 +57,49 @@ async function loadAll() {
   }
 }
 
+// ---------- Mon code de profil (0.26.0, D-librairie-11) ----------
+// Compte relié à nuagepean : le code nuagepean, valable dans toutes les applis. Sinon : le code ami de la Librairie.
+async function loadCode() {
+  const [nuage, mine] = await Promise.all([nuageProfile(), profile ? null : repo.myProfile().catch(() => null)]);
+  if (mine) profile = mine;
+  if (nuage?.code) myCode = { code: nuage.code, link: nuage.lien };
+  else if (!myCode && profile?.code) myCode = { code: fmtCode(profile.code), link: null };
+  return !!nuage?.changed;
+}
+const codeCard = () => {
+  const off = myCode ? '' : ' disabled';
+  return `<section class="fbox mycode" id="f-code"${myCode ? '' : ' aria-busy="true"'}><span>${t('friends.profileCode')}</span><b>${myCode ? esc(myCode.code) : '&nbsp;'}</b>
+    <div class="ac"><button type="button" class="btn alt" id="f-codecopy"${off}>${t('friends.codeCopy')}</button><button type="button" class="btn alt" id="f-sharecode"${off}>${t('friends.codeSend')}</button><button type="button" class="btn alt" id="f-codeqr"${off}>${t('friends.codeQr')}</button></div></section>`;
+};
+// Remplit la carte dès que le code est connu ; si le dashboard a changé des amitiés, recharge la liste.
+async function refreshCode() {
+  const changed = await loadCode();
+  if (S.view !== 'friends') { if (changed) F.loaded = false; return; }
+  const card = $('#f-code');
+  if (card) { if (myCode) card.outerHTML = codeCard(); else card.remove(); }
+  if (!changed) return;
+  await reloadSpaces().catch(() => {});
+  if (S.view === 'friends') friendsView({ reload: true });
+}
+async function copyCode() {
+  try { await navigator.clipboard.writeText(myCode.code); toast(t('friends.codeCopied')); } catch { toast(myCode.code); }
+}
+// Code nuagepean : son lien. Code de la Librairie, qui n'a pas de lien : un lien d'invitation, valable une fois.
+async function openQr() {
+  let url = myCode.link;
+  if (!url) {
+    openSheet(`<h2>${t('friends.qrTitle')}</h2><p class="hint"><span class="spin" aria-hidden="true"></span></p>`);
+    try { url = shareLink(location, await repo.createShareLink('friend', null), ON_SERVER); } catch (e) { closeSheet(); return toastError(e); }
+    if (!$('#sheet.open')) return;
+  }
+  openSheet(`<h2>${t('friends.qrTitle')}</h2><div class="qr" id="f-qr"></div>
+    <p class="hint">${myCode.link ? t('friends.qrHelp') : t('friends.qrOnce', { days: LINK_DAYS })}</p>
+    <button type="button" class="btn alt wide" id="f-close">${t('friends.qrClose')}</button>`);
+  const svg = QR.svg(url, 260);
+  svg?.setAttribute('aria-label', t('friends.qrTitle'));
+  if (svg) $('#f-qr').append(svg);
+}
+
 // ---------- L'onglet Amis ----------
 // Messages à lire (le reste se voit déjà : demandes, prêts, meubles partagés).
 const TO_READ = ['announcement', 'return_request', 'book_found', 'lent_your_book'];
@@ -71,6 +119,7 @@ export async function friendsView(opts = {}) {
       if (S.view !== 'friends') return;
     }
   }
+  refreshCode();
   if (F.error) { lm.innerHTML = `<p class="err pad">${esc(errText(F.error))}</p><div class="pad"><button type="button" class="btn alt" id="f-retry">${t('common.retry')}</button></div>`; return; }
 
   const friends = F.friends.filter((f) => f.state === 'friend');
@@ -80,8 +129,9 @@ export async function friendsView(opts = {}) {
   const askOut = F.requests.filter((q) => !q.incoming);
   const lent = L.lent();
 
-  // À traiter : en haut, bien visible.
-  let h = F.notes.filter((n) => !n.read && TO_READ.includes(n.kind)).map((n) => `<section class="fbox note"><b>${n.kind === 'announcement' ? t('note.announcement')
+  // Mon code, puis ce qui est à traiter.
+  let h = codeCard();
+  h += F.notes.filter((n) => !n.read && TO_READ.includes(n.kind)).map((n) => `<section class="fbox note"><b>${n.kind === 'announcement' ? t('note.announcement')
     : esc(t(`note.${n.kind}`, { name: n.actor || '?', book: n.book || '', who: n.message || '' }))}</b>${n.message && n.kind !== 'lent_your_book' ? `<p>${esc(n.message)}</p>` : ''}</section>`).join('');
   h += askIn.map((q) => `<section class="fbox hl ask"><div class="c">${cover(q.book, 'sm')}</div><div class="tx">
       <span>${t('friends.asksBook', { name: `<b>${esc(q.otherName)}</b>`, book: `<b>${esc(q.book.title)}</b>` })}</span>
@@ -128,7 +178,7 @@ function pushInvite() {
   if (!pushSupported() || pushDismissed()) return;
   pushState().then((st) => {
     if (st !== 'off' || S.view !== 'friends' || $('#f-push')) return;
-    $('#lm').insertAdjacentHTML('afterbegin', `<section class="fbox push" id="f-push"><div class="tx"><b>${t('push.cardTitle')}</b><i>${t('push.cardText')}</i></div>
+    ($('#f-code') ? (x) => $('#f-code').insertAdjacentHTML('afterend', x) : (x) => $('#lm').insertAdjacentHTML('afterbegin', x))(`<section class="fbox push" id="f-push"><div class="tx"><b>${t('push.cardTitle')}</b><i>${t('push.cardText')}</i></div>
       <div class="ac"><button type="button" class="btn sm" id="f-pushon">${t('push.enable')}</button><button type="button" class="btn alt sm" id="f-pushno">${t('push.later')}</button></div></section>`);
   });
 }
@@ -137,11 +187,11 @@ const fmtCode = (c) => (c && c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` :
 // Réglages > Mon profil.
 export async function openProfile() {
   openSheet(`${setTitle(t('set.me'))}<p class="hint"><span class="spin" aria-hidden="true"></span></p>`);
-  try { profile = await repo.myProfile(); } catch (e) { return toastError(e); }
+  try { profile = await repo.myProfile(); await loadCode(); } catch (e) { return toastError(e); }
   if (!$('#sheet #b-setback')) return;   // panneau fermé entre-temps
   openSheet(`${setTitle(t('set.me'))}
     <div class="grp"><button type="button" class="rw" id="f-setname"><span class="tx"><b>${t('friends.myName')}</b><i>${profile.username ? `@${esc(profile.username)}` : t('friends.noName')}</i></span>${ICON.go}</button>
-      <button type="button" class="rw" id="f-sharecode"><span class="tx"><b>${t('friends.myCode')}</b><i>${esc(fmtCode(profile.code))}</i></span>${ICON.link}</button>
+      <button type="button" class="rw" id="f-sharecode"><span class="tx"><b>${t('friends.profileCode')}</b><i>${esc(myCode.code)}</i></span>${ICON.link}</button>
       ${rowSwitch('data-fset="requests"', profile.allowRequests, t('fset.requests'))}</div>
     <p class="hint">${t('friends.codeHelp')}</p>`);
 }
@@ -153,13 +203,13 @@ function openUsername() {
   setTimeout(() => $('#fu-name')?.focus(), 50);
 }
 async function shareCode() {
-  const p = profile;
-  if (!p) return;
-  const who = p.username ? `@${p.username}` : fmtCode(p.code);
-  const text = t('friends.shareText', { code: fmtCode(p.code), who });
-  const url = new URL('about.html', location.href).href;
+  if (!myCode) return;
+  const { code, link } = myCode;
+  const who = profile?.username ? `@${profile.username}` : code;
+  const text = link ? t('friends.shareNuage', { code }) : t('friends.shareText', { code, who });
+  const url = link || new URL('about.html', location.href).href;
   if (navigator.share) { try { await navigator.share({ title: 'Librairie', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(`${text} ${url}`); toast(t('about.copied')); } catch { toast(fmtCode(p.code)); }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast(t('about.copied')); } catch { toast(code); }
 }
 
 function openAddFriend() {
@@ -299,6 +349,8 @@ export function friendsClick(tg) {
   if (tg.id === 'f-addfriend') { openAddFriend(); return true; }
   if (tg.id === 'f-invite') { openLink('friend'); return true; }
   if (tg.id === 'f-sharecode') { shareCode(); return true; }
+  if (tg.id === 'f-codecopy') { copyCode(); return true; }
+  if (tg.id === 'f-codeqr') { openQr(); return true; }
   if (tg.id === 'f-setname') { openUsername(); return true; }
   if (d.fset) { toggleFriendSetting(tg); return true; }
   if (tg.id === 'f-pushno') { dismissPush(); $('#f-push')?.remove(); return true; }
@@ -414,7 +466,10 @@ export function friendsSubmit(form) {
     btn.disabled = true;
     repo.addFriend($('#ff-email').value).then((r) => {
       closeSheet();
-      toast(t(r === 'accepted' ? 'friends.nowFriends' : r === 'already' ? 'friends.already' : 'friends.sent'));
+      toast(t({
+        accepted: 'friends.nowFriends', amis: 'friends.nowFriends', already: 'friends.already', deja_amis: 'friends.already',
+        envoyee: 'friends.sentNuage', deja_refusee: 'friends.refusedNuage', trop_de_demandes: 'friends.fullNuage',
+      }[r.state] || 'friends.sent', { name: r.name }));
       F.loaded = false;
       if (S.view === 'friends') friendsView({ reload: true });
     }, (e) => { btn.disabled = false; err(e); });
@@ -449,7 +504,7 @@ export function friendsSubmit(form) {
   return false;
 }
 
-export function resetFriends() { F.loaded = false; FL = null; profile = null; lastUnread = null; }
+export function resetFriends() { F.loaded = false; FL = null; profile = null; myCode = null; lastUnread = null; }
 // Fiches affichées par l'onglet Amis (pour redessiner une couverture qui ne charge pas).
 export function knownBook(id) {
   return FL?.books?.find((b) => b.book.id === id)?.book

@@ -11,6 +11,15 @@ export function parseLinkCode(text) {
   return CODE.test(code) ? code : null;
 }
 
+// Code de profil (8 caractères) : code ami de la Librairie ou code nuagepean, avec ou sans tiret, ou lien nuagepean
+// (…/amis.html?code=K7M2-9QXA) collé ; sinon null (un pseudo, un e-mail).
+const PROFILE = /^[2-9A-HJ-NP-Z]{8}$/;
+export function parseProfileCode(text) {
+  const s = String(text ?? '').trim();
+  const code = (/[?&]code=([A-Za-z0-9-]+)/.exec(s)?.[1] ?? s).replace(/[\s-]/g, '').toUpperCase();
+  return PROFILE.test(code) ? code : null;
+}
+
 // Invitation dans l'adresse de la page : ?i=<code> (lien) ou ?invite=<uuid> (ancienne invitation par e-mail).
 export function parseInvite(search) {
   const q = new URLSearchParams(search ?? '');

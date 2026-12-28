@@ -12,6 +12,15 @@ create table neon_auth."user" (
   "emailVerified" boolean not null default false
 );
 
+-- Comptes reliés (Better Auth) : colonnes utilisées par les amis communs (0.26.0).
+create table neon_auth.account (
+  id           uuid primary key default gen_random_uuid(),
+  "accountId"  text not null,
+  "providerId" text not null,
+  "userId"     uuid not null references neon_auth."user" (id) on delete cascade,
+  "createdAt"  timestamptz not null default now()
+);
+
 -- auth.user_id() : sur Neon, fournie par pg_session_jwt ; renvoie le « sub » du JWT en texte.
 -- Comme sur Neon, authenticated n'a pas USAGE sur le schéma auth.
 create schema auth;
