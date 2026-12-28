@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.13.2 — 28 décembre 2026 (Neon supprimé)
+## 0.26.1 — 28 décembre 2026 (Neon supprimé)
 
 - Projet Neon supprimé comme prévu (D-038) : aucune écriture depuis le 7/12, le NAS fonctionnait. Récupérable chez Neon jusqu'au 4/1/2027.
 - `js/config.js` : plus d'adresses Neon ; comptes et données toujours sur le même serveur que l'appli.
