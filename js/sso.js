@@ -22,6 +22,29 @@ export async function ssoAvailable() {
   } catch { return false; }
 }
 
+// Amis communs (0.26.0) : code de profil nuagepean { code, lien, changed }, ou null si le compte n'est pas relié
+// ou si le dashboard ne répond pas. changed : des amis viennent d'être ajoutés ou retirés.
+export async function nuageProfile() {
+  if (!ON_SERVER) return null;
+  try {
+    const res = await fetch(`${AUTH_URL}/amis`, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}
+// Demande d'ami par code nuagepean : { etat, nom }, ou une erreur avec un code de l'appli.
+export async function askByNuageCode(code) {
+  let res;
+  try {
+    res = await fetch(`${AUTH_URL}/amis/demandes`, {
+      method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }),
+    });
+  } catch { throw Object.assign(new Error('network'), { code: 'network' }); }
+  const body = await res.json().catch(() => ({}));
+  if (res.ok) return body;
+  const known = { code_inconnu: 'user_not_found', soi_meme: 'self_friend', trop_d_essais: 'too_many', non_relie: 'nuage_link', unauthorized: 'session_expired' };
+  throw Object.assign(new Error('amis'), { code: known[body.error] || 'nuage_down' });
+}
+
 // Page d'accueil de l'appli (garde /preview/), où le dashboard nous ramène.
 const homeUrl = () => new URL('./', location.href).href;
 

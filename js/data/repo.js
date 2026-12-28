@@ -2,6 +2,9 @@
 import { neon } from './neon-repo.js';
 import { SHELF_COUNT, parseShelfCount } from '../domain/shelves.js';
 import { normalizeIsbn } from '../books/isbn.js';
+import { parseProfileCode } from '../domain/sharing.js';
+import { askByNuageCode } from '../sso.js';
+import { ON_SERVER } from '../config.js';
 
 // Traduit n'importe quelle erreur en un code stable que l'interface sait afficher.
 export function toCode(e) {
@@ -10,6 +13,8 @@ export function toCode(e) {
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request/.test(text)) return 'network';
   // Amis et prêts (0.11.0).
   if (/user_not_found/.test(text)) return 'user_not_found';
+  if (/nuage_link/.test(text)) return 'nuage_link';
+  if (/nuage_down/.test(text)) return 'nuage_down';
   if (/requests_off/.test(text)) return 'requests_off';
   if (/username_taken/.test(text)) return 'username_taken';
   if (/bad_username/.test(text)) return 'bad_username';
@@ -204,12 +209,21 @@ export const repo = {
   }),
 
   // ---- Amis, prêts, demandes, notifications (0.11.0) : tout passe par des fonctions de la base ----
-  // Ajouter un ami par e-mail, pseudo (@facultatif) ou code ami (0.12.0).
+  // Ajouter un ami par e-mail, pseudo (@facultatif) ou code ami (0.12.0), sinon par code nuagepean (0.26.0).
+  // Renvoie { state, name } : sent | accepted | already, ou pour un code nuagepean envoyee | amis | deja_amis | …
   addFriend: (who) => wrap(async () => {
     const w = String(who ?? '').trim();
     if (!w) throw bad('friend_empty');
     if (/^[^@\s]+@/.test(w) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w)) throw bad('bad_email');
-    return neon.rpc('add_friend', { p_email: w });   // 'sent' | 'accepted' | 'already'
+    const code = parseProfileCode(w);
+    try {
+      // Lien nuagepean collé : seul le code compte.
+      return { state: await neon.rpc('add_friend', { p_email: code && /[?&]code=/.test(w) ? code : w }), name: '' };
+    } catch (e) {
+      if (!code || !ON_SERVER || toCode(e) !== 'user_not_found') throw e;
+      const r = await askByNuageCode(code);
+      return { state: r.etat, name: r.nom || '' };
+    }
   }),
   myProfile: () => wrap(async () => {
     const r = ((await neon.rpc('my_profile', {})) || [])[0] || {};

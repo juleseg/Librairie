@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import path from 'node:path';
 import pg from 'pg';
-import { toNodeHandler } from 'better-auth/node';
+import { toNodeHandler, fromNodeHeaders } from 'better-auth/node';
 import { createAuth } from './auth.mjs';
 import { migrate } from './db.mjs';
 import { importFromNeon } from './import-neon.mjs';
 import { startPush } from './push.mjs';
+import { createAmis } from './amis.mjs';
 import { configureJournal, journal, flush as flushJournal } from './journal.mjs';
 
 const env = { ...process.env };
@@ -98,6 +99,10 @@ if (env.PUSH !== 'off') {
 
 const handler = toNodeHandler(auth);
 
+// Amis communs avec le dashboard (D-librairie-11) : même clé d'API que le journal.
+const amis = createAmis({ pool: adminPool, apiKey: readOptional('dashboard_api_key'), endpoint: env.NUAGE_AMIS_URL || undefined });
+console.log(`[auth] amis communs nuagepean : ${amis.start() ? 'activés' : 'désactivés (fichier dashboard_api_key absent)'}`);
+
 // Jeton admin pour le dashboard (POST /auth/admin-token) : le dashboard appelle les RPC admin au nom
 // d'un admin ou d'un modérateur de la Librairie. Protégé par un secret partagé ; ni le secret ni le jeton ne sont journalisés.
 const ADMIN_SECRET = readOptional('dashboard_admin_secret');
@@ -140,6 +145,22 @@ async function adminToken(req, res) {
   json(res, 200, { token, expires_in: expiresIn, role: u.staff_role });
 }
 
+// GET /auth/amis : mon code de profil nuagepean. POST /auth/amis/demandes {code} : demander quelqu'un par ce code.
+// La personne vient toujours de la session (cookie), jamais de ce qu'envoie le navigateur.
+async function amisRoute(req, res, path) {
+  const method = path === '/auth/amis' ? 'GET' : 'POST';
+  if (req.method !== method) { res.writeHead(405, { allow: method }).end(); return; }
+  // JSON exigé : un formulaire d'un autre site ne peut pas l'envoyer.
+  if (method === 'POST' && !/^application\/json\b/i.test(req.headers['content-type'] || '')) { json(res, 415, { error: 'bad_request' }); return; }
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  if (!session?.user) { json(res, 401, { error: 'unauthorized' }); return; }
+  if (method === 'GET') { json(res, 200, await amis.profile(session.user.id)); return; }
+  let code;
+  try { code = JSON.parse(await readBody(req))?.code; } catch { json(res, 400, { error: 'bad_request' }); return; }
+  const r = await amis.ask(session.user.id, code);
+  json(res, r.status, r.body);
+}
+
 http.createServer((req, res) => {
   if (req.url === '/healthz') { res.writeHead(200).end('ok'); return; }
   // Le front demande s'il doit montrer « Se connecter avec nuagepean ».
@@ -148,6 +169,11 @@ http.createServer((req, res) => {
   if (req.url === '/auth/client-config') { json(res, 200, { google_books_key: GOOGLE_BOOKS_KEY || null }); return; }
   if (req.url === '/auth/admin-token' || req.url.startsWith('/auth/admin-token?')) {
     adminToken(req, res).catch((e) => { console.error(`[admin-token] erreur : ${e.message}`); journal('error', 'erreur', `Jeton admin : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
+    return;
+  }
+  const route = req.url.split('?')[0];
+  if (route === '/auth/amis' || route === '/auth/amis/demandes') {
+    amisRoute(req, res, route).catch((e) => { console.error(`[amis] erreur : ${e.message}`); if (!res.headersSent) json(res, 500, { error: 'server_error' }); });
     return;
   }
   if (req.url.startsWith('/auth/')) { handler(req, res); return; }

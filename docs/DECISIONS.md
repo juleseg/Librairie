@@ -224,6 +224,12 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - Exception de plus à D-040 : un lien d'invitation s'ouvre dans le navigateur du téléphone (voir, créer son compte, accepter), puis l'installation est demandée.
 - Conséquence : le lien suffit pour entrer, sans vérifier l'adresse e-mail (remplace l'invitation par e-mail de l'étape 8, dont les anciens liens marchent encore) ; d'où l'usage unique et les 7 jours.
 
+### D-043 — Un seul code de profil, amis communs aux applis nuagepean
+- Décision (Jules, 28/12/2026) : voir son code en ouvrant Amis, et être amis une fois pour toutes les applis. Règles : `contrats/amis.md` du dépôt dashboard.
+- Le service de comptes interroge le dashboard, jamais le navigateur : la clé d'API reste sur le serveur et la personne vient de sa session.
+- `private.nuage_friends` retient la date (`depuis`) de chaque amitié déjà reprise : c'est ce qui empêche un ami retiré ici de revenir. L'amitié créée porte cette date, pour qu'un retrait fait dans le dashboard soit toujours plus récent qu'elle.
+- Le code ami de la Librairie reste valable : c'est celui des comptes sans nuagepean.
+
 ## Propositions à valider
 
 Aucune en attente.

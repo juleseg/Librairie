@@ -368,3 +368,10 @@ button.sso-btn{font-size:1.1rem;padding:20px 16px;border-radius:16px}
 .lib.inv .wall{border-radius:16px;overflow:hidden;padding-top:0;flex:none}
 .lib.inv .row{height:122px;overflow:hidden}.lib.inv .bk{width:70px;height:105px}
 .lib.inv .end{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:12px}
+
+/* 0.26.0 : mon code de profil en haut des amis */
+.fbox.mycode{display:flex;flex-direction:column;gap:6px;text-align:center}
+.fbox.mycode>span{color:var(--l-mute);font-size:14px}
+.fbox.mycode>b{font-size:28px;line-height:1.2;letter-spacing:.06em;user-select:all}
+.fbox.mycode .ac{display:flex;gap:8px;margin-top:4px}.lib .fbox.mycode .btn{flex:1;min-width:0;padding:0 6px}
+.qr{display:grid;place-items:center;margin:4px 0 14px}.lib .qr svg{width:min(260px,70vw);height:auto;border-radius:12px}.lib .qr svg *{stroke:none}

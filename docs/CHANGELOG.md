@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.26.0 — 28 décembre 2026 (code de profil visible, amis communs avec nuagepean, D-librairie-11, D-043)
+
+- **« Mon code de profil » en haut de l'onglet Amis**, avec Copier, Envoyer et QR code. Compte relié à nuagepean : son code nuagepean, valable dans toutes les applis. Sinon, ou si le dashboard ne répond pas : le code ami de la Librairie ; son QR code est alors un lien d'invitation, valable une fois.
+- **« J'ai un code »** accepte aussi un code nuagepean ou son lien collé. La demande s'accepte dans le dashboard. Les anciens codes, pseudos et e-mails marchent comme avant.
+- **Amis communs** : une amitié acceptée dans le dashboard existe ici en 5 minutes au plus, ou dès que l'une des deux personnes ouvre l'onglet Amis. Retirée dans le dashboard, elle est défaite ici, partages compris. Retirée ici, elle ne revient pas.
+- Une panne du dashboard ne change rien aux amis.
+- Service de comptes : `server/auth/src/amis.mjs`, routes `GET /auth/amis` et `POST /auth/amis/demandes`, clé `secrets/dashboard_api_key` (déjà en place).
+- Migration `20261228100000_nuage_friends.sql` (NAS seulement, ajoute une table et trois fonctions internes), tests `db/tests/19_nuage_friends.sql` et `server/auth/test/amis.test.mjs`. Aucune fonction d'admin ne change.
+- Cache de l'appli en `librairie-v28`.
+
 ## 0.25.0 — 27 décembre 2026 (prêts à quelqu'un hors de l'appli, ticket 4)
 
 - **Prêter à « Quelqu'un hors de l'appli »** : un nom, la date, et maintenant une note facultative. Les noms déjà saisis sont proposés. La personne n'a pas de compte et ne reçoit rien.

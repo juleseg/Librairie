@@ -1,7 +1,7 @@
 // Tests du partage. Lancer : node --test preview/tests/sharing.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLinkCode, parseInvite, isLinkCode, shareLink, shareInfo } from '../js/domain/sharing.js';
+import { parseLinkCode, parseInvite, parseProfileCode, isLinkCode, shareLink, shareInfo } from '../js/domain/sharing.js';
 
 const TOK = '0b6f3c2e-8a1d-4c5e-9f7a-1234567890ab';
 const CODE = 'WWPUJHW7H7';
@@ -42,4 +42,10 @@ test('qui partage un meuble : à part, sinon par la maison', () => {
   assert.deepEqual(guest.others.map((p) => p.userId), ['j', 'l']);   // le propriétaire d'abord
   assert.equal(shareInfo(rows, 'j', 'autre'), null);
   assert.equal(shareInfo([row('p', 'billy', false)], 'j', 'L', 'bureau'), null);
+});
+
+test('code de profil : tapé, ou dans un lien nuagepean collé', () => {
+  for (const s of ['K7M2-9QXA', 'k7m29qxa', ' K7M2 9QXA ', 'https://dashboard.nuagepean.fr/amis.html?code=K7M2-9QXA',
+    'Mon code est K7M2-9QXA. https://dashboard.nuagepean.fr/amis.html?code=K7M2-9QXA']) assert.equal(parseProfileCode(s), 'K7M29QXA', s);
+  for (const s of ['', null, '@marie', 'jules@example.org', 'K7M29QX0', CODE]) assert.equal(parseProfileCode(s), null, String(s));
 });

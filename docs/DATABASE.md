@@ -238,3 +238,11 @@ Depuis 0.25.0 (migration `20261227220000`, test `db/tests/18_loans_outside.sql`)
 - `share_links` : liens d'invitation, sans accès direct (RLS sans politique). `create_share_link(p_scope, p_cabinet)` (`friend`, `home` ou `cabinet` ; 50 par jour) renvoie un code de 10 caractères ; `share_link_info(p_code)` est lisible sans compte (nom de l'invitant, meuble, quelques couvertures, état) ; `accept_share_link(p_code)` crée l'amitié et le partage, une seule fois, pendant 7 jours. Notification `link_accepted`.
 - Test `db/tests/17_simple_sharing.sql`.
 
+## Amis communs nuagepean (0.26.0, migration `20261228100000`)
+
+Appelées par le service de comptes seulement (`server/auth/src/amis.mjs`), fermées à l'API. Test : `db/tests/19_nuage_friends.sql`.
+
+- `private.nuage_friends (a, b, depuis, applied_at)` : amitiés du dashboard déjà reprises, `a < b` ; une ligne reste après un retrait dans la Librairie, pour ne pas recréer l'amitié.
+- `private.nuage_user(sub)` : compte relié (`neon_auth.account`, `providerId = 'nuagepean'`), ou null.
+- `private.nuage_sync(amis, retires)` → `(created, removed)` : défait les amitiés plus anciennes que leur retrait (et les partages, comme `remove_friend`), puis crée celles pas encore reprises. Une paire dont un compte n'est pas relié est ignorée sans être notée.
+- `private.nuage_pairs()` → `(a, b)` : amitiés acceptées entre comptes reliés, envoyées au dashboard.
