@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.13.2 — 28 décembre 2026 (Neon supprimé)
+
+- Projet Neon supprimé comme prévu (D-038) : aucune écriture depuis le 7/12, le NAS fonctionnait. Récupérable chez Neon jusqu'au 4/1/2027.
+- `js/config.js` : plus d'adresses Neon ; comptes et données toujours sur le même serveur que l'appli.
+
 ## 0.26.0 — 28 décembre 2026 (code de profil visible, amis communs avec nuagepean, D-librairie-11, D-043)
 
 - **« Mon code de profil » en haut de l'onglet Amis**, avec Copier, Envoyer et QR code. Compte relié à nuagepean : son code nuagepean, valable dans toutes les applis. Sinon, ou si le dashboard ne répond pas : le code ami de la Librairie ; son QR code est alors un lien d'invitation, valable une fois.
