@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.27.0 — 29 décembre 2026 (logo nuagepean, D-librairie-14)
+
+- **Logo nuagepean dans l'en-tête de tous les écrans** (connexion, installation, invitation, Ma maison, meuble, Amis, scanner, À propos) : un clic ouvre le dashboard, dans la même page. Zone à toucher de 44 px, image `icons/nuagepean.svg` gardée hors ligne.
+- Sur téléphone, le nom d'un meuble s'affiche sous les boutons de l'en-tête, pour rester lisible.
+- Pendant un tri d'étagère pas enregistré, le navigateur demande avant de quitter la page (comme pour tout départ).
+- Cache de l'appli en `librairie-v29`. Aucune migration, serveur inchangé.
+
 ## 0.26.1 — 28 décembre 2026 (Neon supprimé)
 
 - Projet Neon supprimé comme prévu (D-038) : aucune écriture depuis le 7/12, le NAS fonctionnait. Récupérable chez Neon jusqu'au 4/1/2027.

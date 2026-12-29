@@ -65,10 +65,16 @@ async function showHome() {
   }
 }
 
-function rerender() {
-  showPreviewBanner();
+// En-tête des écrans hors connexion : nom de l'appli et logo nuagepean (retour au dashboard, D-librairie-14).
+function drawBar() {
   document.title = t('app.title');
   document.getElementById('brand').textContent = t('app.title');
+  document.getElementById('nuage').setAttribute('aria-label', t('nuage.back'));
+}
+
+function rerender() {
+  showPreviewBanner();
+  drawBar();
   if (current.name === 'home') renderLib(ctx, current.data);
   else if (current.name === 'invite') renderInvite(ctx, current.data, { cached: true });
   else screens[current.name](ctx, current.data);
@@ -106,8 +112,7 @@ async function start() {
   const sel = document.getElementById('lang');
   sel.value = getLang();
   sel.onchange = async () => { await setLang(sel.value, { remember: true }); rerender(); };
-  document.title = t('app.title');
-  document.getElementById('brand').textContent = t('app.title');
+  drawBar();
   // Téléphone ou tablette : l'appli installée seulement (D-040), sauf pour répondre à un lien d'invitation.
   ctx.gated = mustInstall({ platform: platform(), standalone: isStandalone(), ssoReturn });
   const pending = store.get(INVITE);

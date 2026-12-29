@@ -4,7 +4,7 @@ import { AUTH_URL, ON_SERVER } from './config.js';
 import { SSO_RETURN, isSsoReturn } from './domain/install.js';
 
 export const NUAGE = 'nuagepean';
-const DASHBOARD = 'https://dashboard.nuagepean.fr';
+export const DASHBOARD = 'https://dashboard.nuagepean.fr';
 
 // Codes d'erreur renvoyés dans l'adresse au retour du dashboard (?error=…), traduits par l'écran de connexion.
 const KNOWN = ['no_librairie_access', 'email_not_verified', 'account_not_linked'];

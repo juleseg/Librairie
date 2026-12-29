@@ -9,7 +9,7 @@ import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { isbn13to10, isbnQuery, isbnSearchText } from '../books/isbn.js';
 import { installMode, promptInstall } from '../pwa.js';
-import { ticketUrl, MESSAGES_URL } from '../sso.js';
+import { DASHBOARD, ticketUrl, MESSAGES_URL } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { openImport, importClick, importChange } from './import.js';
@@ -114,7 +114,7 @@ export async function renderLib(c, lib, opts = {}) {
 function mount() {
   document.body.classList.add('in');
   app().innerHTML = `<div class="lib" id="lib">
-    <header class="lh" id="lh"></header>
+    <div class="lhead"><a class="nuage" href="${DASHBOARD}/" aria-label="${esc(t('nuage.back'))}" title="nuagepean"><img src="icons/nuagepean.svg" alt="" width="28" height="28"></a><header class="lh" id="lh"></header></div>
     <div class="lm" id="lm"></div>
     <nav class="ln" aria-label="${esc(t('lib.nav'))}">
       <button type="button" id="n-house" data-go="house">${ICON.house}<span>${t('lib.tab.house')}</span></button>
