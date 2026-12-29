@@ -10,6 +10,7 @@
   "login.submit": "Sign in",
   "login.toSignup": "Create an account",
   "login.forgot": "Forgot password?",
+  "nuage.back": "Back to nuagepean",
   "sso.button": "Sign in with nuagepean",
   "sso.or": "or with your email",
   "sso.err.no_librairie_access": "Your nuagepean account has no access to Librairie, ask Jules.",

@@ -10,6 +10,7 @@
   "login.submit": "Se connecter",
   "login.toSignup": "Créer un compte",
   "login.forgot": "Mot de passe oublié ?",
+  "nuage.back": "Retour à nuagepean",
   "sso.button": "Se connecter avec nuagepean",
   "sso.or": "ou avec ton e-mail",
   "sso.err.no_librairie_access": "Ton compte nuagepean n'a pas accès à la Librairie, demande à Jules.",
