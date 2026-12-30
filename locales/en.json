@@ -392,6 +392,7 @@
   "set.help": "Help",
   "set.help.sub": "Report a bug, write to the admin",
   "push.short": "Notifications",
+  "push.settings": "Choose my notifications",
   "share.button": "Share",
   "share.home": "Share the whole home",
   "share.homeWith": "Home shared with {names}",

@@ -230,6 +230,11 @@ Format : décision, raison, conséquence. Une décision remplacée n'est pas eff
 - `private.nuage_friends` retient la date (`depuis`) de chaque amitié déjà reprise : c'est ce qui empêche un ami retiré ici de revenir. L'amitié créée porte cette date, pour qu'un retrait fait dans le dashboard soit toujours plus récent qu'elle.
 - Le code ami de la Librairie reste valable : c'est celui des comptes sans nuagepean.
 
+### D-044 — Notifications réglées dans le dashboard, envoyées par la Librairie
+- Décision (Jules, 28 et 29/12/2026) : un seul endroit pour régler les notifications de toutes ses applis, avec un maximum par jour ; chaque appli envoie les siennes. Au départ, la Librairie prévient dans l'appli et n'envoie pas d'e-mail. Règles : `contrats/notifications.md` du dépôt dashboard.
+- Le dashboard est interrogé une fois par notification, même sans appareil abonné. Sans réponse en 5 secondes ou en cas d'erreur, la notification part comme avant.
+- Le texte donné au dashboard peut partir par e-mail : il ne contient ni les petits mots entre amis, ni le nom d'une personne hors de l'appli.
+
 ## Propositions à valider
 
 Aucune en attente.

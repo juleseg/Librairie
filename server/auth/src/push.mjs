@@ -1,7 +1,8 @@
 // Notifications sur le téléphone (Web Push, 0.13.0).
 // Au démarrage : crée la paire de clés VAPID si besoin (rangée dans private.vapid).
 // Ensuite : écoute « librairie_push » (déclencheur sur public.notifications) et envoie chaque nouvelle
-// notification aux appareils abonnés de son destinataire. Un abonnement expiré (404, 410) est effacé.
+// notification aux appareils abonnés de son destinataire, si ses réglages du dashboard le permettent
+// (notifs.mjs). Un abonnement expiré (404, 410) est effacé.
 import pg from 'pg';
 import * as webpush from 'web-push';
 import { journal } from './journal.mjs';
@@ -50,6 +51,19 @@ export function compose(n, lang) {
   return { title: 'Librairie', body: n.message ? `${line}\n« ${n.message} »` : line };
 }
 
+// Texte donné au dashboard, qui peut l'envoyer par e-mail : ni le petit mot écrit par un ami, ni le nom d'une
+// personne hors de l'appli (privé, 0.25.0). Seule une annonce porte son message.
+export function forDashboard(n, lang) {
+  const T = TEXT[lang] || TEXT.fr;
+  if (n.kind === 'announcement') return { titre: lang === 'en' ? 'New message' : 'Nouveau message', texte: n.message || '' };
+  if (n.kind === 'lent_your_book') {
+    const [who, book] = [n.actor_name || T.someone, n.book_title || T.book];
+    return { titre: lang === 'en' ? `${who} lent your book “${book}”.` : `${who} a prêté ton livre « ${book} ».`, texte: '' };
+  }
+  const shared = ['shared_with_you', 'link_accepted'].includes(n.kind);
+  return { titre: compose({ ...n, message: shared ? n.message : '' }, lang).body, texte: '' };
+}
+
 async function ensureKeys(pool) {
   const { rows } = await pool.query('select public_key, private_key from private.vapid where id');
   if (rows[0]) return rows[0];
@@ -58,13 +72,20 @@ async function ensureKeys(pool) {
   return (await pool.query('select public_key, private_key from private.vapid where id')).rows[0];
 }
 
-async function deliver(pool, id, send) {
+export async function deliver(pool, id, send, notifs = null) {
   const { rows: [n] } = await pool.query(
-    `select n.user_id, n.kind, n.message, private.display_name(n.actor) as actor_name, b.title as book_title
-       from public.notifications n left join public.books b on b.id = n.book_id
+    `select n.user_id, n.kind, n.message, private.display_name(n.actor) as actor_name, b.title as book_title,
+            coalesce((select a."accountId" from neon_auth.account a
+                       where a."providerId" = 'nuagepean' and a."userId" = n.user_id order by a."createdAt" limit 1),
+                     case when u."emailVerified" then u.email end) as compte
+       from public.notifications n
+       join neon_auth."user" u on u.id = n.user_id
+       left join public.books b on b.id = n.book_id
       where n.id = $1`, [id]);
   if (!n) return;
   const { rows: subs } = await pool.query('select endpoint, p256dh, auth, lang from public.push_subscriptions where user_id = $1', [n.user_id]);
+  // Demandé même sans appareil abonné : la personne a peut-être choisi l'e-mail, que le dashboard envoie.
+  if (notifs && !(await notifs.ask({ kind: n.kind, compte: n.compte, ...forDashboard(n, subs[0]?.lang) }))) return;
   await Promise.all(subs.map(async (s) => {
     const payload = JSON.stringify({ ...compose(n, s.lang), tag: `${n.kind}:${id}`, url: './?tab=friends' });
     try {
@@ -80,12 +101,12 @@ async function deliver(pool, id, send) {
   }));
 }
 
-export async function startPush({ databaseUrl, pool, publicUrl, send = webpush.sendNotification }) {
+export async function startPush({ databaseUrl, pool, publicUrl, notifs = null, send = webpush.sendNotification }) {
   const keys = await ensureKeys(pool);
   webpush.setVapidDetails(publicUrl, keys.public_key, keys.private_key);
   const listen = async () => {
     const client = new pg.Client({ connectionString: databaseUrl });
-    client.on('notification', (m) => { deliver(pool, m.payload, send).catch((e) => console.warn('[push]', e.message)); });
+    client.on('notification', (m) => { deliver(pool, m.payload, send, notifs).catch((e) => console.warn('[push]', e.message)); });
     client.on('error', (e) => {
       console.warn(`[push] connexion perdue (${e.message}), nouvel essai dans 5 s`);
       client.end().catch(() => {});

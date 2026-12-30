@@ -211,7 +211,7 @@ Depuis 0.25.0 (migration `20261227220000`, test `db/tests/18_loans_outside.sql`)
 
 - `private.vapid` : une seule ligne, la paire de clés VAPID du serveur, créée par le service de comptes au premier démarrage. Jamais lisible par l'appli, sauf la clé publique via `push_public_key()`.
 - `public.push_subscriptions` : un abonnement par appareil (`endpoint` fourni par le navigateur, clés `p256dh` et `auth`, langue `fr`/`en`). RLS sans droits : seulement `save_push_subscription(endpoint, p256dh, auth, lang)` (l'appareil passe au compte connecté) et `delete_push_subscription(endpoint)` (seulement le sien).
-- Déclencheur `notifications_push` sur `public.notifications` : `pg_notify('librairie_push', id)` si le destinataire a au moins un appareil abonné. Le service de comptes écoute ce canal, compose le texte (FR/EN) et envoie ; réponses 404/410 : abonnement effacé.
+- Déclencheur `notifications_push` sur `public.notifications` : `pg_notify('librairie_push', id)` pour chaque notification, même sans appareil abonné (depuis 0.29.0). Le service de comptes écoute ce canal, demande au dashboard si la personne la veut (`server/auth/src/notifs.mjs`), compose le texte (FR/EN) et envoie ; réponses 404/410 : abonnement effacé.
 - Sur Neon (GitHub Pages) : rien n'écoute et `push_public_key()` renvoie null ; l'appli n'affiche pas l'option.
 
 ## Réglages des amis (0.15.0, migration `20261221140000`)
