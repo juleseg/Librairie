@@ -12,6 +12,7 @@
   "login.forgot": "Forgot password?",
   "nuage.back": "Back to nuagepean",
   "sso.button": "Sign in with nuagepean",
+  "sso.google": "Continue with Google",
   "sso.or": "or with your email",
   "sso.err.no_librairie_access": "Your nuagepean account has no access to Librairie, ask Jules.",
   "sso.err.email_not_verified": "Your email address is not verified on nuagepean. Verify it on the dashboard, then try again.",
