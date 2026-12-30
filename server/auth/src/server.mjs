@@ -11,6 +11,7 @@ import { migrate } from './db.mjs';
 import { importFromNeon } from './import-neon.mjs';
 import { startPush } from './push.mjs';
 import { createAmis } from './amis.mjs';
+import { createNotifs } from './notifs.mjs';
 import { configureJournal, journal, flush as flushJournal } from './journal.mjs';
 
 const env = { ...process.env };
@@ -93,7 +94,10 @@ console.log(`[auth] JWKS écrit dans ${JWKS_FILE} (${keys.keys.length} clé(s))`
 
 // Notifications sur le téléphone : une panne ici ne doit jamais empêcher la connexion.
 if (env.PUSH !== 'off') {
-  startPush({ databaseUrl: DATABASE_URL, pool: adminPool, publicUrl: PUBLIC_URL })
+  // Réglages et maximum par jour dans le dashboard (D-librairie-12) : même clé d'API que le journal.
+  const notifs = createNotifs({ apiKey: readOptional('dashboard_api_key'), publicUrl: new URL(PUBLIC_URL).origin, endpoint: env.NUAGE_NOTIFS_URL || undefined });
+  notifs.declare();
+  startPush({ databaseUrl: DATABASE_URL, pool: adminPool, publicUrl: PUBLIC_URL, notifs })
     .catch((e) => console.warn(`[push] désactivé : ${e.message}`));
 }
 

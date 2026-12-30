@@ -9,7 +9,7 @@ import { createLibrary } from '../data/library.js';
 import { normalize } from '../domain/books.js';
 import { isbn13to10, isbnQuery, isbnSearchText } from '../books/isbn.js';
 import { installMode, promptInstall } from '../pwa.js';
-import { DASHBOARD, ticketUrl, MESSAGES_URL } from '../sso.js';
+import { DASHBOARD, ticketUrl, MESSAGES_URL, NOTIFS_URL } from '../sso.js';
 import { pushSupported, pushState, enablePush, disablePush, refreshPush, forgetPush, onPushOpen } from '../push.js';
 import { scanView, stopScan, scanClick, scanSubmit } from './scan.js';
 import { openImport, importClick, importChange } from './import.js';
@@ -397,7 +397,8 @@ function openEditBook(copyId) {
 async function openSettings() {
   openSheet(`<h2>${t('lib.settings')}</h2>
     <div class="grp">${rowSwitch('data-fset="share"', true, t('fset.share'), '', true)}
-      ${pushSupported() ? rowSwitch('id="b-push"', false, t('push.short'), '', true) : ''}</div>
+      ${pushSupported() ? rowSwitch('id="b-push"', false, t('push.short'), '', true) : ''}
+      ${ext(NOTIFS_URL, t('push.settings'))}</div>
     <div class="grp">${rowGo('data-set="show"', t('set.show'), t('set.show.sub'))}
       ${rowGo('data-set="me"', t('set.me'), t('set.me.sub'))}
       ${rowGo('id="b-import"', t('set.import'), t('set.import.sub'))}
@@ -420,9 +421,9 @@ function openDisplay() {
     <label class="fld">${t('lib.set.lang')}<select id="langsel"><option value="fr"${getLang() === 'fr' ? ' selected' : ''}>Français</option><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option></select></label>`);
 }
 
+const ext = (href, label) => `<a class="rw" href="${esc(href)}" target="_blank" rel="noopener"><span class="tx"><b>${label}</b></span>${ICON.go}</a>`;
 function openHelp() {
   const mode = installMode();
-  const ext = (href, label) => `<a class="rw" href="${esc(href)}" target="_blank" rel="noopener"><span class="tx"><b>${label}</b></span>${ICON.go}</a>`;
   openSheet(`${setTitle(t('set.help'))}
     <div class="grp">${ext(ticketUrl(), t('ticket.open'))}${ext(MESSAGES_URL, t('contact.admin'))}</div>
     <div class="grp">${rowGo('id="b-shareapp"', t('about.share'))}<a class="rw" href="about.html"><span class="tx"><b>${t('about.open')}</b></span>${ICON.go}</a></div>

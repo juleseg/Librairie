@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.29.0 — 30 décembre 2026 (notifications réglées dans le dashboard, D-librairie-12, D-044)
+
+- **Réglages communs** : avant chaque notification, la Librairie demande au dashboard nuagepean si la personne la veut, et respecte son maximum par jour. Cinq sujets : prêts et demandes, amis, partage, livres retrouvés, annonces. Au départ : notification dans l'appli, pas d'e-mail (choix de Jules).
+- **« Régler mes notifications »** dans les Réglages ouvre `https://dashboard.nuagepean.fr/notifications.html`. L'interrupteur « Notifications » de l'appareil reste.
+- L'e-mail, si la personne le choisit, est envoyé par le dashboard. Il ne contient ni le petit mot écrit par un ami, ni le nom d'une personne hors de l'appli.
+- Dashboard en panne, ou compte sans nuagepean : la notification part comme avant. La liste de l'onglet Amis ne change pas.
+- Service de comptes : `server/auth/src/notifs.mjs`, même clé `secrets/dashboard_api_key`. Tests `server/auth/test/notifs.test.mjs`.
+- Migration `20261230200000_push_always_signal.sql` (NAS seulement) : remplace une fonction interne, aucune donnée touchée. Aucune fonction d'admin ne change.
+- Cache de l'appli en `librairie-v31`.
+
 ## 0.28.0 — 30 décembre 2026 (« Continuer avec Google », D-librairie-13)
 
 - **Écran de connexion** : sous « Se connecter avec nuagepean », un bouton « Continuer avec Google ». Il passe par nuagepean (`https://dashboard.nuagepean.fr/avec-google`) : même compte, mêmes droits, même retour dans l'appli. Aucun client Google dans la Librairie.
