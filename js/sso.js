@@ -48,9 +48,13 @@ export async function askByNuageCode(code) {
 // Page d'accueil de l'appli (garde /preview/), où le dashboard nous ramène.
 const homeUrl = () => new URL('./', location.href).href;
 
+// Contrat contrats/connexion.md du dépôt dashboard : aucun client Google ici, tout passe par nuagepean.
+export const googleUrl = (suite) => `${DASHBOARD}/avec-google?suite=${encodeURIComponent(suite)}`;
+
 // Demande l'adresse de connexion au service de comptes (même origine, cookie d'état posé ici), puis y va.
 // Pas de fenêtre surgissante : la page entière part vers le dashboard et revient, ce qui marche dans la PWA.
-export async function startSso() {
+// google : même connexion nuagepean, mais le dashboard passe par Google au lieu de montrer sa page (D-librairie-13).
+export async function startSso({ google = false } = {}) {
   const res = await fetch(`${AUTH_URL}/sign-in/social`, {
     method: 'POST',
     credentials: 'include',
@@ -59,7 +63,7 @@ export async function startSso() {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body?.url) throw Object.assign(new Error('sso'), { code: res.status === 0 ? 'network' : 'unknown' });
-  location.assign(body.url);
+  location.assign(google ? googleUrl(body.url) : body.url);
 }
 
 // Retour du dashboard : à lire avant takeSsoError. Retenu le temps de l'onglet, pour qu'un rechargement ne bloque pas.

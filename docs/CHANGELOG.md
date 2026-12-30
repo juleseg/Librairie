@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.28.0 — 30 décembre 2026 (« Continuer avec Google », D-librairie-13)
+
+- **Écran de connexion** : sous « Se connecter avec nuagepean », un bouton « Continuer avec Google ». Il passe par nuagepean (`https://dashboard.nuagepean.fr/avec-google`) : même compte, mêmes droits, même retour dans l'appli. Aucun client Google dans la Librairie.
+- Les deux boutons n'apparaissent que si le serveur est relié au dashboard. Corrigé au passage : le bouton nuagepean restait visible même sans cette liaison. La connexion par e-mail et mot de passe ne change pas.
+- Cache de l'appli en `librairie-v30`. Aucune migration, serveur inchangé.
+
 ## 0.27.0 — 29 décembre 2026 (logo nuagepean, D-librairie-14)
 
 - **Logo nuagepean dans l'en-tête de tous les écrans** (connexion, installation, invitation, Ma maison, meuble, Amis, scanner, À propos) : un clic ouvre le dashboard, dans la même page. Zone à toucher de 44 px, image `icons/nuagepean.svg` gardée hors ligne.

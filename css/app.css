@@ -26,6 +26,7 @@ button:disabled{opacity:.55;cursor:default}
 .msg.error{background:var(--err-bg);color:var(--err)}
 .msg.ok{background:var(--ok-bg);color:var(--ok)}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.stack[hidden]{display:none}
 .empty{border:2px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;color:var(--muted);margin:20px 0}
 .libname{font-size:1.8rem;font-weight:700;color:var(--fg)}
 button.danger{background:var(--err);border-color:var(--err)}
@@ -279,6 +280,8 @@ body.in{--l-bg:light-dark(#f5f3ee,#121317)}
 /* Connexion unique via le dashboard nuagepean (0.15.0) */
 .sso{margin-top:6px}
 button.sso-btn{font-size:1.1rem;padding:20px 16px;border-radius:16px}
+button.google{display:flex;align-items:center;justify-content:center;gap:10px}
+.google svg{width:20px;height:20px;flex:none}
 .sso-or{margin:4px 0 0;text-align:center;color:var(--muted);font-size:.9rem}
 /* Écran « Installe l'appli » sur téléphone (0.21.0) */
 .gate{text-align:center}
